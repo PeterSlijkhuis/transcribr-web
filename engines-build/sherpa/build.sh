@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-PIN=11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf # v1.13.8
+PIN=4d40f91e0ddedf4bc7937aee5a2ca5862785a745 # v2.0.4
 if [ ! -d src ]; then
   git clone -c core.longpaths=true https://github.com/k2-fsa/sherpa-onnx src
 fi

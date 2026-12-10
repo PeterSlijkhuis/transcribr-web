@@ -101,7 +101,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: engines-build/sherpa/src
-          key: sherpa-src-11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf
+          key: sherpa-src-4d40f91e0ddedf4bc7937aee5a2ca5862785a745
 
       - name: Build sherpa-onnx wasm diarization
         run: bash engines-build/sherpa/build.sh

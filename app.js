@@ -1528,6 +1528,9 @@ for (const [input, cls, prop] of [
 
 function queueFiles(fileList) {
   if (fileInput.disabled) return;
+  // Ask the browser not to clear the saved engines and models when disk
+  // space runs low. Chrome decides silently, Firefox asks once.
+  navigator.storage?.persisted?.().then((kept) => kept || navigator.storage.persist()).catch((e) => console.warn("Persistent storage request failed:", e));
   for (const file of fileList) stageFile(file);
   updateStaged();
 }

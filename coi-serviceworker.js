@@ -32,8 +32,14 @@ if (typeof window === 'undefined') {
                 credentials: "omit",
             })
             : r;
+        // transcribr-web: keep a copy of the app's own files and the GPU
+        // engine's pinned jsDelivr scripts (network first, cache when offline)
+        // so the installed app works without a network. The CPU engines and
+        // all models are cached by engines/fetch-cached.js and Transformers.js.
+        const own = r.method === "GET" &&
+            (r.url.startsWith(self.registration.scope) || r.url.startsWith("https://cdn.jsdelivr.net/npm/"));
         event.respondWith(
-            fetch(request)
+            (own ? fetchAndKeep(request) : fetch(request))
                 .then((response) => {
                     if (response.status === 0) {
                         return response;
@@ -57,6 +63,27 @@ if (typeof window === 'undefined') {
                 .catch((e) => console.error(e))
         );
     });
+
+    const SHELL_CACHE = "transcribr-web-shell";
+    async function fetchAndKeep(request) {
+        let response;
+        try {
+            response = await fetch(request);
+        } catch (e) {
+            // Offline: fall back to the saved copy, else report the network error.
+            const cached = await caches.match(request, { cacheName: SHELL_CACHE, ignoreSearch: true }).catch(() => undefined);
+            if (cached) return cached;
+            throw e;
+        }
+        // A failed save only costs the offline copy, never this response.
+        if (response.status === 200) {
+            const copy = response.clone();
+            caches.open(SHELL_CACHE)
+                .then((cache) => cache.put(request, copy))
+                .catch((e) => console.warn("Offline copy not saved:", request.url, e));
+        }
+        return response;
+    }
 
 } else {
     (() => {
@@ -87,9 +114,11 @@ if (typeof window === 'undefined') {
             }
         }
 
-        // If we're already coi: do nothing. Perhaps it's due to this script doing its job, or COOP/COEP are
-        // already set from the origin server. Also if the browser has no notion of crossOriginIsolated, just give up here.
-        if (window.crossOriginIsolated !== false || !coi.shouldRegister()) return;
+        // transcribr-web: register even when already isolated (headers from the
+        // server, or this worker), since it also makes the app installable and
+        // offline. Only reload when the page still needs isolating.
+        if (!coi.shouldRegister()) return;
+        const needsReload = window.crossOriginIsolated === false;
 
         if (!window.isSecureContext) {
             !coi.quiet && console.log("COOP/COEP Service Worker not registered, a secure context is required.");
@@ -103,12 +132,13 @@ if (typeof window === 'undefined') {
                     !coi.quiet && console.log("COOP/COEP Service Worker registered", registration.scope);
 
                     registration.addEventListener("updatefound", () => {
+                        if (!needsReload) return;
                         !coi.quiet && console.log("Reloading page to make use of updated COOP/COEP Service Worker.");
                         coi.doReload();
                     });
 
                     // If the registration is active, but it's not controlling the page
-                    if (registration.active && !n.serviceWorker.controller) {
+                    if (needsReload && registration.active && !n.serviceWorker.controller) {
                         !coi.quiet && console.log("Reloading page to make use of COOP/COEP Service Worker.");
                         coi.doReload();
                     }

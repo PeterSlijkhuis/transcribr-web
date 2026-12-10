@@ -16,6 +16,8 @@ const contentTypes = {
   ".json": "application/json",
   ".css": "text/css",
   ".wav": "audio/wav",
+  ".png": "image/png",
+  ".webmanifest": "application/manifest+json",
 };
 
 export function startServer(port) {

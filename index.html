@@ -11,6 +11,9 @@
        can't set COOP/COEP headers (GitHub Pages), reloading once if needed. -->
   <script src="coi-serviceworker.js"></script>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="logos/icon-192.png" />
+  <link rel="apple-touch-icon" href="logos/apple-touch-icon.png" />
   <!-- Theme: "system" follows the OS; the choice is remembered per browser.
        Inline and in <head> so the page never flashes the wrong theme. -->
   <script>
@@ -189,6 +192,7 @@
     </div>
     <footer class="editor-player">
       <audio id="editor-audio" controls preload="metadata"></audio>
+      <label id="editor-audio-pick" class="btn btn-sm" hidden>Add the recording to play it <input type="file" accept="audio/*,video/*" hidden /></label>
       <label class="speed">Speed
         <select id="editor-speed">
           <option value="0.75">0.75x</option>

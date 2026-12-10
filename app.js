@@ -8,6 +8,7 @@
 import { assignSpeakers } from "./merge.js";
 import { speakerCount, fmtClock, renameSpeakers, timeLeft, estimate } from "./shared.js";
 import { downloadCsv } from "./export/csv.js";
+import { putTranscript, deleteTranscript, allTranscripts, transcriptRecord } from "./saved.js";
 import { downloadJson } from "./export/json.js";
 import { downloadSrt } from "./export/srt.js";
 import { downloadDocx } from "./export/docx.js";
@@ -647,11 +648,26 @@ const replaceText = document.getElementById("replace-text");
 const findCount = document.getElementById("find-count");
 let current = null; // the job open in the editor
 
+// A transcript restored from an earlier session has no audio: picking the
+// recording again turns playback back on.
+const editorAudioPick = document.getElementById("editor-audio-pick");
+editorAudioPick.querySelector("input").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file || !current) return;
+  current.file = file;
+  current.url = URL.createObjectURL(file);
+  editorAudio.src = current.url;
+  editorAudioPick.hidden = true;
+});
+
 function openEditor(job) {
   current = job;
   editorName.textContent = job.name;
   editorExport.replaceChildren(exportMenu(job, "btn btn-sm"));
-  if (editorAudio.src !== job.url) editorAudio.src = job.url;
+  if (!job.url) editorAudio.removeAttribute("src");
+  else if (editorAudio.src !== job.url) editorAudio.src = job.url;
+  editorAudioPick.hidden = !!job.url;
   editorAudio.playbackRate = +editorSpeed.value;
   undoBtn.disabled = !job.undo.length;
   findCount.textContent = "";
@@ -668,6 +684,7 @@ function openEditor(job) {
 // history entry openEditor pushed, if it's still there.
 editor.addEventListener("close", () => {
   editorAudio.pause();
+  if (current) saveJob(current, 0);
   current = null;
   if (history.state && history.state.editor) history.back();
 });
@@ -700,6 +717,7 @@ function render(job) {
 // Re-render after any change to rows or speakers.
 function changed(job) {
   updateDoneStatus(job);
+  saveJob(job);
   render(job);
 }
 
@@ -949,6 +967,7 @@ function renderTranscript(job) {
     text.addEventListener("input", () => {
       checkpointTyping(job, row);
       row.transcribed_text = text.value;
+      saveJob(job);
       autosize(text);
       refreshFind();
     });
@@ -1010,10 +1029,6 @@ editor.addEventListener("keydown", (e) => {
   }
 });
 
-// Edits and finished transcripts live only in this tab.
-window.addEventListener("beforeunload", (e) => {
-  if (jobList.querySelector('.job[data-status="done"]')) e.preventDefault();
-});
 
 // ---- Find & replace --------------------------------------------------------
 // Every match is highlighted in a layer drawn over the text boxes (a
@@ -1160,7 +1175,8 @@ function finishJob(job) {
   updateDoneStatus(job);
   job.el.dataset.status = "done";
   if (!job.rows.length) return;
-  job.url = URL.createObjectURL(job.file);
+  if (job.file) job.url = URL.createObjectURL(job.file);
+  saveJob(job, 0);
   const actions = job.el.querySelector(".job-actions");
   actions.querySelector(".job-open").addEventListener("click", () => openEditor(job));
   actions.append(exportMenu(job, "btn btn-sm btn-ghost"));
@@ -1391,10 +1407,23 @@ function removeJob(job) {
   }
   stopEstimatedProgress(job);
   if (job.url) URL.revokeObjectURL(job.url);
+  clearTimeout(job.saveTimer);
+  job.removed = true;
+  deleteTranscript(job.id).catch((e) => console.warn("Saved transcript not deleted:", e));
   job.el.remove();
 }
 
-function addJob(file, opts) {
+// Finished transcripts and their edits are kept in this browser (saved.js).
+// Typing saves after a short pause rather than on every key.
+function saveJob(job, delayMs = 500) {
+  if (job.status !== "done" || !job.rows.length || job.removed) return;
+  clearTimeout(job.saveTimer);
+  job.saveTimer = setTimeout(() => {
+    putTranscript(transcriptRecord(job)).catch((e) => console.warn("Transcript not saved:", e));
+  }, delayMs);
+}
+
+function jobElement(name) {
   const li = document.createElement("li");
   li.className = "job";
   li.innerHTML = `
@@ -1408,14 +1437,34 @@ function addJob(file, opts) {
       <button type="button" class="btn btn-sm job-open">Open transcript</button>
     </div>
   `;
-  li.querySelector(".job-name").textContent = file.name;
+  li.querySelector(".job-name").textContent = name;
+  li.querySelector(".job-remove").setAttribute("aria-label", `Remove ${name}`);
   jobList.appendChild(li);
-  const job = { name: file.name, file, opts, el: li, rows: [], names: {}, extraSpeakers: [], durationSec: 0, undo: [] };
-  li.job = job;
-  li.querySelector(".job-remove").setAttribute("aria-label", `Remove ${file.name}`);
-  li.querySelector(".job-remove").onclick = () => removeJob(job);
+  return li;
+}
+
+function addJob(file, opts) {
+  const job = { id: crypto.randomUUID(), created: Date.now(), name: file.name, file, opts, rows: [], names: {}, extraSpeakers: [], durationSec: 0, undo: [] };
+  showJob(job);
   enqueue(job);
 }
+
+function showJob(job) {
+  job.el = jobElement(job.name);
+  job.el.job = job;
+  job.el.querySelector(".job-remove").onclick = () => removeJob(job);
+}
+
+// Transcripts saved in an earlier session come back as finished files.
+allTranscripts()
+  .then((saved) => {
+    for (const record of saved) {
+      const job = { ...record, undo: [] };
+      showJob(job);
+      finishJob(job);
+    }
+  })
+  .catch((e) => console.warn("Saved transcripts not loaded:", e));
 
 // Collapsing an element animates (CSS grid-rows trick on .collapsible-inner)
 // instead of an instant `hidden` toggle; `inert` keeps it out of the tab
@@ -1599,15 +1648,16 @@ function updateClearDone() {
 clearDone.addEventListener("click", () => {
   const jobs = finishedJobs();
   const n = jobs.length;
-  if (!confirm(`Remove ${n} finished file${n === 1 ? "" : "s"}? Their transcripts are gone for good unless you downloaded them.`)) return;
+  if (!confirm(`Remove ${n} finished file${n === 1 ? "" : "s"}? Their transcripts are deleted from this browser for good unless you downloaded them.`)) return;
   for (const job of jobs) removeJob(job);
   updateClearDone();
 });
 new MutationObserver(updateClearDone).observe(jobList, { subtree: true, attributes: true, attributeFilter: ["data-status"], childList: true });
 
-// Everything lives in this tab, so ask before it closes with files in it.
+// Finished transcripts are saved, but files still waiting or running are
+// not, so ask before the tab closes with any of those in the list.
 window.addEventListener("beforeunload", (e) => {
-  if (!jobList.querySelector(".job")) return;
+  if (finishedJobs().length === jobList.children.length) return;
   e.preventDefault();
   e.returnValue = "";
 });

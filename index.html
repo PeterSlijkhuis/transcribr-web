@@ -79,8 +79,10 @@
           <select id="language"><option value="">Detect automatically</option></select>
           <p class="hint">Pick one if detection guesses wrong</p>
         </div>
-        <div class="field field-checkbox">
-          <label class="checkbox-label"><input type="checkbox" id="translate" /> Translate to English</label>
+        <div class="field">
+          <label for="translate">Translate to</label>
+          <select id="translate"><option value="">Don't translate</option></select>
+          <p class="hint">Transcribes in the spoken language first, then translates the text</p>
         </div>
       </div>
       <details class="model-guide">
@@ -95,7 +97,7 @@
           </tbody>
         </table>
         <p>All three are the same Whisper model at different sizes, so they share languages and features; bigger just means fewer mistakes and more waiting. Not sure? Start with Standard, and rerun a file on Accurate if names or words come out wrong. Speaker detection is the same whichever you pick.</p>
-        <p>On a graphics card, Accurate uses Whisper large-v3-turbo, a newer and larger model that is usually more accurate still. It can't translate, so with Translate to English on, Accurate runs on the processor.</p>
+        <p>On a graphics card, Accurate uses Whisper large-v3-turbo, a newer and larger model that is usually more accurate still.</p>
       </details>
       <p class="hint">These apply to every file in the list below. To change one file only, use its own row before you start. Each file shows a rough time, which gets more accurate once a file has finished on this device. The first run also downloads the model.</p>
       <div id="staged" hidden>
@@ -143,6 +145,7 @@
       </div>
       <div class="editor-tools">
         <button type="button" id="find-toggle" class="btn btn-sm btn-ghost" aria-expanded="false" aria-controls="find-bar" title="Find &amp; replace (Ctrl+F)">Find</button>
+        <button type="button" id="translate-toggle" class="btn btn-sm btn-ghost" aria-expanded="false" aria-controls="translate-bar" title="Translate the transcript into another language">Translate</button>
         <button type="button" id="undo" class="btn btn-sm btn-ghost" title="Undo (Ctrl+Z)" disabled>Undo</button>
         <label class="speed lines-pick" title="Group lines into speaker turns, or give every sentence its own speaker and time (also used for the Word download)">Lines
           <select id="editor-layout">
@@ -167,6 +170,16 @@
         <button type="button" id="replace-all" class="btn btn-sm btn-ghost">Replace all</button>
       </div>
       <button type="button" id="find-close" class="btn btn-sm btn-ghost btn-icon" aria-label="Close find" title="Close (Esc)">&#10005;</button>
+    </div>
+    <div id="translate-bar" class="find-bar" hidden>
+      <div class="find-group">
+        <label class="speed">Translate from <select id="translate-from"></select></label>
+        <label class="speed">to <select id="translate-to"></select></label>
+        <button type="button" id="translate-run" class="btn btn-sm">Translate</button>
+        <span id="translate-status" aria-live="polite"></span>
+        <progress id="translate-progress" hidden></progress>
+      </div>
+      <button type="button" id="translate-close" class="btn btn-sm btn-ghost btn-icon" aria-label="Close translate" title="Close">&#10005;</button>
     </div>
     <div class="editor-body">
       <aside class="editor-side">

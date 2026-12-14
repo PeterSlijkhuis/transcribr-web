@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fmtClock, toTurns, speakerCount, renameSpeakers, timeLeft, estimate } from "../shared.js";
+import { fmtClock, toTurns, speakerCount, renameSpeakers, timeLeft, estimate, NLLB_CODES } from "../shared.js";
 
 test("fmtClock formats mm:ss", () => {
   assert.equal(fmtClock(65), "01:05");
@@ -49,4 +49,11 @@ test("estimate counts the slower of transcription and speaker detection", () => 
   assert.equal(estimate(600, 1, 2), "about 10 min");
   assert.equal(estimate(600, 6, 2), "about 5 min");
   assert.equal(estimate(600, 6, Infinity), "about 2 min"); // one speaker: no speaker detection
+});
+
+test("NLLB_CODES maps each Whisper language to its own NLLB code", () => {
+  const codes = Object.values(NLLB_CODES);
+  assert.ok(codes.every((c) => /^[a-z]{3}_[A-Z][a-z]{3}$/.test(c)));
+  assert.equal(new Set(codes).size, codes.length);
+  assert.equal(NLLB_CODES.nl, "nld_Latn");
 });

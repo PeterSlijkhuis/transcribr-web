@@ -40,7 +40,8 @@ are compiled to WebAssembly and run on your own CPU, inside the browser tab.
 
 | | |
 | --- | --- |
-| 🎙️ **Transcription** | Whisper in three sizes, with optional translation to English |
+| 🎙️ **Transcription** | Whisper in three sizes, in about 100 languages |
+| 🌐 **Translation** | Into any of 97 languages, by translating the transcript after it's made, in the browser |
 | 👥 **Speaker detection** | Finds who spoke when, automatically or for a fixed number of speakers |
 | ▶️ **Listen along** | Built-in player; click any timestamp to play from there, and the line being played is highlighted |
 | ✏️ **Editing** | Rename speakers, reassign a sentence, fix wording, split or merge lines, find & replace |
@@ -56,7 +57,7 @@ The page walks you through two numbered steps.
 **1. Add your files.** Drag audio or video onto the drop zone, or click to
 choose. Anything your browser can play works (MP3, WAV, M4A, MP4, WebM, ...).
 Each file then waits in a list with its length, a rough time estimate, and its own model,
-speaker count, language and translate choice, starting from the values set above the list.
+speaker count, language and translation language, starting from the values set above the list.
 The model starts on *Automatic*, which picks the best one for your device.
 Leaving speakers at 0 means "detect automatically". If you know how many
 people speak, enter it: speaker labels come out much more accurate,
@@ -144,7 +145,7 @@ on your CPU, so that cost is your wait time.
 
 - **Multilingual, not English-only.** Whisper also ships `.en` variants
   that are slightly better on English, but they can't transcribe other
-  languages or translate, so the app uses the multilingual models.
+  languages, so the app uses the multilingual models.
 - **5-bit quantized.** The weights are compressed from 16-bit to about
   5-bit, cutting downloads and memory roughly 3x for a small accuracy cost.
   In a browser tab, where memory is capped and everything downloads first,
@@ -209,8 +210,7 @@ There is, on a graphics card: pick **Accurate** and it runs Whisper
 large-v3-turbo through WebGPU (a 1.6 GB download, cached after the first
 time). On the processor Accurate stays on `medium`, because large inside a
 browser tab would be very slow for most machines and close to the engine's
-memory limit (see [Why these models](#why-these-models)). Turbo can't
-translate, so with Translate to English on, Accurate uses the processor.
+memory limit (see [Why these models](#why-these-models)).
 </details>
 
 <details>
@@ -285,9 +285,18 @@ are open.
 <details>
 <summary><strong>Which languages are supported?</strong></summary>
 
-Everything Whisper supports (about 100 languages). Leave the language blank
-to auto-detect, or enter a code like `en` or `nl` to force one. Tick
-**Translate to English** to get an English transcript of non-English audio.
+Everything Whisper supports (about 100 languages). Leave the language on
+*Detect automatically*, or pick one if detection guesses wrong.
+
+To translate, set **Translate to** before you start. The app always
+transcribes in the spoken language first, then translates the text with
+Meta's NLLB-200 model, which is far better than Whisper's own built-in
+translation and isn't limited to English. The model is a one-time download
+of about 900 MB and runs in the browser like everything else, so the text
+never leaves your computer. In the transcript, **Undo** brings back the
+original, and **Translate** turns it into another language, from and to
+whichever languages you pick. Latin, Breton and Hawaiian can be transcribed
+but not translated.
 </details>
 
 <details>

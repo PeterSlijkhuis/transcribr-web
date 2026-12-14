@@ -6,7 +6,7 @@
 // diarize in the sherpa worker while transcribing in the whisper worker,
 // merge here.
 import { assignSpeakers } from "./merge.js";
-import { speakerCount, fmtClock, renameSpeakers, timeLeft, estimate } from "./shared.js";
+import { speakerCount, fmtClock, renameSpeakers, timeLeft, estimate, NLLB_CODES } from "./shared.js";
 import { downloadCsv } from "./export/csv.js";
 import { putTranscript, deleteTranscript, allTranscripts, transcriptRecord } from "./saved.js";
 import { downloadJson } from "./export/json.js";
@@ -39,6 +39,8 @@ const engineHint = document.getElementById("engine-hint");
 const gpuPrefSelect = document.getElementById("gpu-pref");
 const gpuPrefHint = document.getElementById("gpu-pref-hint");
 const translateInput = document.getElementById("translate");
+const translateFrom = document.getElementById("translate-from");
+const translateTo = document.getElementById("translate-to");
 
 // Language names in the visitor's own language, sorted; the code is the
 // fallback where the browser has no name for it. whisper.cpp says "jw" for
@@ -54,9 +56,18 @@ const translateInput = document.getElementById("translate");
       return name && name !== code ? name : ENGLISH[code] || code;
     } catch (e) { return ENGLISH[code] || code; }
   };
-  LANGUAGES.map((code) => [code, nameOf(code)])
-    .sort((a, b) => a[1].localeCompare(b[1]))
-    .forEach(([code, name]) => languageInput.add(new Option(name, code)));
+  const sorted = LANGUAGES.map((code) => [code, nameOf(code)]).sort((a, b) => a[1].localeCompare(b[1]));
+  sorted.forEach(([code, name]) => languageInput.add(new Option(name, code)));
+  // The editor's Translate pickers: the same names, minus the few the
+  // translation model doesn't know.
+  for (const select of [translateFrom, translateTo, translateInput]) {
+    sorted.filter(([code]) => NLLB_CODES[code]).forEach(([code, name]) => select.add(new Option(name, code)));
+  }
+  translateTo.value = NLLB_CODES[savedSetting("translate-to")] ? savedSetting("translate-to") : "en";
+  if (NLLB_CODES[savedSetting("translate")]) translateInput.value = savedSetting("translate");
+  translateInput.addEventListener("change", () => {
+    try { localStorage.setItem("translate", translateInput.value); } catch (e) {}
+  });
   // Remembered per browser, like the model: most people transcribe one language.
   const saved = savedSetting("language");
   if (saved && LANGUAGES.includes(saved)) languageInput.value = saved;
@@ -337,15 +348,13 @@ function selectedModel(choice = modelSelect.value) {
 
 // The GPU engine only covers tiers with an ONNX export (manifest `onnx`);
 // anything else stays on whisper.cpp.
-function useGpu(model, translate = translateInput.checked) {
-  // large-v3-turbo was trained without translation data, so a tier marked
-  // onnxNoTranslate goes to the CPU model when Translate is on.
-  return engineSelect.value !== "cpu" && gpuAvailable() && Boolean(model.onnx) && !(translate && model.onnxNoTranslate);
+function useGpu(model) {
+  return engineSelect.value !== "cpu" && gpuAvailable() && Boolean(model.onnx);
 }
 
 function asrEngine(job) {
   const opts = job ? job.opts : {};
-  return useGpu(selectedModel(opts.model), opts.translate) ? gpu : whisper;
+  return useGpu(selectedModel(opts.model)) ? gpu : whisper;
 }
 
 // Seconds of audio handled per second, for the estimate shown before a file
@@ -365,7 +374,7 @@ function saveSpeed(key, audioSec, workSec) {
 function updateEstimate(li) {
   if (!manifest || !li.durationSec) return;
   const model = selectedModel(li.querySelector(".staged-model").value);
-  const onGpu = useGpu(model, li.querySelector(".staged-translate").checked);
+  const onGpu = useGpu(model);
   const solo = li.querySelector(".staged-speakers").value === "1"; // no speaker detection
   li.querySelector(".staged-estimate").textContent =
     `Takes ${estimate(li.durationSec, speed(`${model.id}:${onGpu ? "gpu" : "cpu"}`), solo ? Infinity : speed("diar"))} with ${model.label.split(" (")[0]} on the ${onGpu ? "graphics card" : "processor"}`;
@@ -495,7 +504,7 @@ const MAX_PARALLEL_FILES = 3;
 const diarizers = [sherpa];
 
 function parallelFiles(next) {
-  if (!manifest || !next || !useGpu(selectedModel(next.opts.model), next.opts.translate)) return 1;
+  if (!manifest || !next || !useGpu(selectedModel(next.opts.model))) return 1;
   return Math.max(1, Math.min(MAX_PARALLEL_FILES, hardware.cores - 2));
 }
 
@@ -601,7 +610,7 @@ function exportMenu(job, summaryClass) {
     docx: () => downloadDocx(baseName, rows(), `${baseName}_transcript.docx`, editorLayout.value === "lines"),
     srt: () => downloadSrt(rows(), `${baseName}_transcript.srt`),
     csv: () => downloadCsv(rows(), `${baseName}_transcript.csv`),
-    json: () => downloadJson(job.name, job.durationSec, rows(), { model: job.model, translated: job.translate }, `${baseName}_transcript.json`),
+    json: () => downloadJson(job.name, job.durationSec, rows(), { model: job.model, translatedTo: job.translatedTo }, `${baseName}_transcript.json`),
   };
   for (const [kind, run] of Object.entries(actions)) {
     menu.querySelector(`.export-${kind}`).addEventListener("click", () => {
@@ -704,6 +713,9 @@ editor.addEventListener("cancel", (e) => {
   } else if (!findBar.hidden) {
     e.preventDefault();
     showFind(false);
+  } else if (!translateBar.hidden) {
+    e.preventDefault();
+    showTranslate(false);
   }
 });
 
@@ -727,7 +739,7 @@ function changed(job) {
 // not a single letter.
 
 function checkpoint(job) {
-  job.undo.push(structuredClone({ rows: job.rows, names: job.names, extraSpeakers: job.extraSpeakers }));
+  job.undo.push(structuredClone({ rows: job.rows, names: job.names, extraSpeakers: job.extraSpeakers, translatedTo: job.translatedTo }));
   if (job.undo.length > 200) job.undo.shift();
   job.typingKey = null;
   undoBtn.disabled = false;
@@ -1168,6 +1180,93 @@ document.getElementById("replace-all").addEventListener("click", () => {
   findCount.textContent = `Replaced ${n}`;
 });
 
+// ---- Translate -------------------------------------------------------------
+// Any-to-any translation of the open transcript, in the browser
+// (engines/translate-worker.js). It rewrites the lines in place, so the
+// editor and every download show the translation; Undo brings the original
+// back. Whisper's own "Translate to English" only goes one way, which is why
+// this is a separate model.
+
+const translator = new Engine("engines/translate-worker.js", "translation engine", "module");
+const translateBar = document.getElementById("translate-bar");
+const translateToggle = document.getElementById("translate-toggle");
+const translateRun = document.getElementById("translate-run");
+const translateStatus = document.getElementById("translate-status");
+const translateProgress = document.getElementById("translate-progress");
+let translating = null; // the job being translated in the editor
+let translatorTurn = Promise.resolve();
+
+// One translation at a time: the worker answers one request at once, and
+// files finishing in parallel or the editor may all ask. src may be unknown
+// (auto-detect on the graphics card); the model then reads it as English
+// but usually still translates. ponytail: GPU Whisper doesn't report the
+// language it detected; pass it through gpu-worker.js if this guess hurts.
+function translateTexts(texts, src, tgt, onProgress) {
+  const run = translatorTurn.then(async () => {
+    await translator.load(await loadManifest(), onProgress);
+    const msg = { type: "translate", texts, src: NLLB_CODES[src], tgt: NLLB_CODES[tgt] };
+    return (await translator.request(msg, [], onProgress)).texts;
+  });
+  translatorTurn = run.catch(() => {});
+  return run;
+}
+
+function showTranslate(show) {
+  translateBar.hidden = !show;
+  translateToggle.setAttribute("aria-expanded", String(show));
+  if (!show || translating) return;
+  // Start from the transcript's current language, when it's known.
+  const lang = current.translatedTo || current.language;
+  if (NLLB_CODES[lang]) translateFrom.value = lang;
+  translateStatus.textContent = "";
+  translateFrom.focus();
+}
+translateToggle.addEventListener("click", () => showTranslate(translateBar.hidden));
+document.getElementById("translate-close").addEventListener("click", () => showTranslate(false));
+translateTo.addEventListener("change", () => {
+  try { localStorage.setItem("translate-to", translateTo.value); } catch (e) {}
+});
+
+function translateProgressed(msg) {
+  const [done, total] = msg.done !== undefined ? [msg.done, msg.total] : [msg.loaded, msg.total];
+  translateStatus.textContent = msg.done !== undefined
+    ? `Translating line ${done} of ${total}`
+    : `Downloading the translation model: ${mb(done)} of ${mb(total)} MB (first time only)`;
+  translateProgress.hidden = !total;
+  if (total) translateProgress.value = done / total;
+}
+
+translateRun.addEventListener("click", async () => {
+  const job = current;
+  const src = translateFrom.value;
+  const tgt = translateTo.value;
+  if (src === tgt) {
+    translateStatus.textContent = "Pick two different languages.";
+    return;
+  }
+  // Lines are matched back by object, so edits made meanwhile don't shift them.
+  const rows = job.rows.slice();
+  translating = job;
+  translateRun.disabled = true;
+  translateStatus.textContent = "Starting the translation model\u2026";
+  try {
+    const texts = await translateTexts(rows.map((r) => r.transcribed_text), src, tgt, translateProgressed);
+    checkpoint(job);
+    rows.forEach((r, i) => (r.transcribed_text = texts[i]));
+    job.translatedTo = tgt;
+    if (current === job) changed(job);
+    else saveJob(job, 0);
+    translateStatus.textContent = "Translated. Undo brings back the original.";
+  } catch (err) {
+    console.error("translation failed:", err);
+    translateStatus.textContent = `Translation failed: ${err.message}`;
+  } finally {
+    translating = null;
+    translateRun.disabled = false;
+    translateProgress.hidden = true;
+  }
+});
+
 // ---- Finished jobs -----------------------------------------------------------
 
 function finishJob(job) {
@@ -1220,7 +1319,6 @@ async function processJob(job) {
   job.status = "processing";
   job.el.dataset.status = "processing";
   const { language, numSpeakers } = job.opts;
-  job.translate = job.opts.translate;
   const jobStart = performance.now();
 
   startEstimatedProgress(job, "Decoding audio", 1500);
@@ -1277,7 +1375,7 @@ async function processJob(job) {
 
   const transcribe = async () => {
     const model = selectedModel(job.opts.model);
-    const onGpu = useGpu(model, job.translate);
+    const onGpu = useGpu(model);
     const engine = onGpu ? gpu : whisper;
     job.model = onGpu ? `${model.onnx} (GPU)` : model.name;
     setStatus(job, "Transcribing");
@@ -1312,7 +1410,7 @@ async function processJob(job) {
     setGameAllowed(!onGpu);
     try {
       const result = await engine.request(
-        { type: "transcribe", samples, language, translate: job.translate, modelUrl: onGpu ? model.onnx : model.url, dtype: model.onnxDtype },
+        { type: "transcribe", samples, language, modelUrl: onGpu ? model.onnx : model.url, dtype: model.onnxDtype },
         // Keep a copy while on the GPU, in case it fails and the CPU retries.
         onGpu ? [] : [samples.buffer],
         onProgress
@@ -1358,6 +1456,21 @@ async function processJob(job) {
     const dsegs = diar.segments.map((s) => ({ s: s.start, e: s.end, spk: s.speaker }));
 
     job.rows = assignSpeakers(tr.segments, dsegs);
+    job.language = language !== "auto" ? language : tr.language;
+    // Transcribe in the spoken language, then translate the text: much
+    // better than Whisper's own translate, and not only into English.
+    // Undo in the editor brings back the original.
+    const target = job.opts.translateTo;
+    if (target && target !== job.language && job.rows.length) {
+      const texts = await translateTexts(job.rows.map((r) => r.transcribed_text), job.language, target, (p) =>
+        p.done !== undefined
+          ? setStatus(job, "Translating", p.done / p.total)
+          : setStatus(job, "Downloading the translation model", p.total ? p.loaded / p.total : undefined)
+      );
+      checkpoint(job);
+      job.rows.forEach((r, i) => (r.transcribed_text = texts[i]));
+      job.translatedTo = target;
+    }
     job.tookSec = (performance.now() - jobStart) / 1000;
     finishJob(job);
   } finally {
@@ -1494,7 +1607,7 @@ function stageFile(file) {
     <label class="staged-field">Model </label>
     <label class="staged-field">Speakers <input type="number" class="staged-speakers" min="0" max="20" /></label>
     <label class="staged-field">Language </label>
-    <label class="checkbox-label"><input type="checkbox" class="staged-translate" /> Translate</label>
+    <label class="staged-field">Translate to </label>
     <button type="button" class="btn btn-sm btn-ghost">Remove</button>
   `;
   li.querySelector("strong").textContent = file.name;
@@ -1534,8 +1647,11 @@ function stageFile(file) {
   model.value = modelSelect.value;
   model.onchange = () => updateEstimate(li);
   li.querySelectorAll(".staged-field")[0].appendChild(model);
-  li.querySelector(".staged-translate").checked = translateInput.checked;
-  li.querySelector(".staged-translate").onchange = () => updateEstimate(li);
+  const translateTo = translateInput.cloneNode(true);
+  translateTo.removeAttribute("id");
+  translateTo.className = "staged-translate";
+  translateTo.value = translateInput.value;
+  li.querySelectorAll(".staged-field")[3].appendChild(translateTo);
   li.querySelector("button").setAttribute("aria-label", `Remove ${file.name}`);
   li.querySelector("button").onclick = () => {
     li.remove();
@@ -1550,7 +1666,7 @@ startButton.addEventListener("click", () => {
     addJob(li.file, {
       numSpeakers: Math.min(20, Math.max(0, parseInt(li.querySelector(".staged-speakers").value, 10) || 0)),
       language: li.querySelector(".staged-language").value || "auto",
-      translate: li.querySelector(".staged-translate").checked,
+      translateTo: li.querySelector(".staged-translate").value,
       model: li.querySelector(".staged-model").value,
       longOk: li.querySelector(".staged-long") !== null, // warned in the list, so don't stop the queue to ask again
     });
@@ -1565,7 +1681,7 @@ for (const [input, cls, prop] of [
   [modelSelect, "staged-model", "value"],
   [numSpeakersInput, "staged-speakers", "value"],
   [languageInput, "staged-language", "value"],
-  [translateInput, "staged-translate", "checked"],
+  [translateInput, "staged-translate", "value"],
 ]) {
   input.addEventListener("input", () => {
     for (const li of stagedList.children) {
@@ -1699,7 +1815,6 @@ loadManifest()
   })
   .catch(() => {}); // ensureEngines retries and reports
 
-translateInput.addEventListener("change", updateModelHint);
 gpuPrefSelect.addEventListener("change", async () => {
   try { localStorage.setItem("gpuPref", gpuPrefSelect.value); } catch (e) {}
   await detectGpu();

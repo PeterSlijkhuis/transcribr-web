@@ -53,14 +53,14 @@ function isNoise(text) {
   return text === "" || /^\[[^\]]*\]$/.test(text) || /^\([^)]*\)$/.test(text) || /^\*[^*]*\*$/.test(text);
 }
 
-async function transcribe(samples, language, translate, id, dtype) {
+async function transcribe(samples, language, id, dtype) {
   await ensureModel(id, dtype);
   self.postMessage({ type: "progress", started: true });
   const out = await asr(samples, {
     chunk_length_s: 30,
     stride_length_s: 5,
     return_timestamps: true,
-    task: translate ? "translate" : "transcribe",
+    task: "transcribe",
     ...(language && language !== "auto" ? { language } : {}),
   });
   const end = samples.length / 16000;
@@ -84,7 +84,7 @@ self.onmessage = async (ev) => {
       env.backends.onnx.webgpu.adapter = adapter;
       self.postMessage({ type: "loaded" });
     } else if (msg.type === "transcribe") {
-      self.postMessage({ type: "result", segments: await transcribe(msg.samples, msg.language, msg.translate, msg.modelUrl, msg.dtype) });
+      self.postMessage({ type: "result", segments: await transcribe(msg.samples, msg.language, msg.modelUrl, msg.dtype) });
     }
   } catch (err) {
     self.postMessage({ type: "error", error: String((err && err.message) || err) });

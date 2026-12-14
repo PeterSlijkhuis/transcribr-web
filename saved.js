@@ -39,6 +39,6 @@ export const allTranscripts = async () => (await run("readonly", (s) => s.getAll
 // The fields a transcript needs to come back: what the editor and the
 // downloads read. Plain data, so IndexedDB can store it.
 export function transcriptRecord(job) {
-  const { id, created, name, durationSec, rows, names, extraSpeakers, model, translate, tookSec } = job;
-  return { id, created, name, durationSec, rows, names, extraSpeakers, model, translate, tookSec };
+  const { id, created, name, durationSec, rows, names, extraSpeakers, model, language, translatedTo, tookSec } = job;
+  return { id, created, name, durationSec, rows, names, extraSpeakers, model, language, translatedTo, tookSec };
 }

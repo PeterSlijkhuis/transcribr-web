@@ -814,8 +814,15 @@ input[type="checkbox"] {
 .find-bar .find-case input {
   width: auto;
 }
-#find-close {
+#find-close,
+#translate-close {
   margin-left: auto;
+}
+#translate-status {
+  color: var(--muted);
+}
+#translate-progress {
+  width: 8rem;
 }
 .editor-body {
   display: grid;

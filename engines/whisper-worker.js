@@ -8,10 +8,10 @@
 //   in  {type: "load", manifest, version}
 //   out {type: "progress", label, loaded, total} ... then {type: "loaded"}
 //   in  {type: "transcribe", samples: Float32Array (16kHz mono), language,
-//        translate, modelUrl}
+//        modelUrl}
 //   out {type: "progress", label, loaded, total} while a new model downloads
 //   out {type: "progress", started: true} once the model is ready
-//   out {type: "progress", fraction} ... then {type: "result", segments: [{t0, t1, text}]}
+//   out {type: "progress", fraction} ... then {type: "result", segments: [{t0, t1, text}], language}
 //   out {type: "error", error, fatal?} for either request
 importScripts("fetch-cached.js");
 
@@ -22,6 +22,7 @@ importScripts("fetch-cached.js");
   let cacheVersion = null;
   let vadUrl = null; // manifest whisper.vadUrl: only engines built with skip-silence support have it
   let segments = [];
+  let detected = null; // language whisper.cpp auto-detected, if it did
   let durationSec = 0;
   let finish = null;
 
@@ -55,6 +56,9 @@ importScripts("fetch-cached.js");
     // Where the time went (load, mel, encode, decode, ...), for the CI log
     // and the browser console.
     if (/^whisper_print_timings:/.test(line)) console.log(line);
+    // "whisper_full_with_state: auto-detected language: nl (p = 0.97)"
+    const lang = line.match(/auto-detected language: (\w+)/);
+    if (lang) detected = lang[1];
     if (finish && /whisper_print_timings:\s+total time/.test(line)) {
       const f = finish;
       finish = null;
@@ -123,14 +127,15 @@ importScripts("fetch-cached.js");
     vadReady = true;
   }
 
-  async function transcribe(samples, language, translate, url) {
+  async function transcribe(samples, language, url) {
     await ensureModel(url);
     await ensureVad();
     self.postMessage({ type: "progress", started: true });
     segments = [];
+    detected = null;
     durationSec = samples.length / 16000;
     return new Promise((resolve, reject) => {
-      finish = () => resolve(segments.slice());
+      finish = () => resolve({ segments: segments.slice(), language: detected });
       const nthreads = Math.max(1, Math.min(8, (self.navigator.hardwareConcurrency || 4) - 1));
       // full_default() copies the audio in through Module.HEAPU8. When an
       // earlier file grew the engine's memory from one of its threads, that
@@ -138,7 +143,9 @@ importScripts("fetch-cached.js");
       // "Invalid typed array length: <samples>". The glue's own
       // growMemViews() re-points the views at the current memory.
       if (typeof self.growMemViews === "function") self.growMemViews();
-      const args = [instance, samples, language || "auto", nthreads, Boolean(translate)];
+      // Never Whisper's own translate (last argument): the app translates
+      // the text afterwards with a proper translation model.
+      const args = [instance, samples, language || "auto", nthreads, false];
       if (vadUrl) args.push("vad.bin");
       const ret = self.Module.full_default(...args);
       if (ret !== 0) {
@@ -155,8 +162,7 @@ importScripts("fetch-cached.js");
         await load(msg.manifest, msg.version);
         self.postMessage({ type: "loaded" });
       } else if (msg.type === "transcribe") {
-        const result = await transcribe(msg.samples, msg.language, msg.translate, msg.modelUrl);
-        self.postMessage({ type: "result", segments: result });
+        self.postMessage({ type: "result", ...(await transcribe(msg.samples, msg.language, msg.modelUrl)) });
       }
     } catch (err) {
       self.postMessage({ type: "error", error: String((err && err.message) || err) });

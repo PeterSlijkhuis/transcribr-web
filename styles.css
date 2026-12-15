@@ -1172,6 +1172,10 @@ input[type="checkbox"] {
 }
 .credits p { margin: 0 0 0.75rem; }
 .credits-small { font-size: 0.75rem; }
+.credits-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.credits a.btn { color: var(--brand-ink); text-decoration: none; }
+#about-dialog p { margin: 0; }
+.about-steps { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.5rem; }
 .credits a { color: inherit; }
 .credits-partners {
   display: flex;

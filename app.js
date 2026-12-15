@@ -1756,6 +1756,9 @@ document.getElementById("settings-open").addEventListener("click", () => {
   showCacheSize();
 });
 
+const aboutDialog = document.getElementById("about-dialog");
+document.getElementById("about-open").addEventListener("click", () => aboutDialog.showModal());
+
 const cacheSize = document.getElementById("cache-size");
 const cacheClear = document.getElementById("cache-clear");
 async function showCacheSize() {

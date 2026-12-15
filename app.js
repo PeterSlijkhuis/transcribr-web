@@ -1195,18 +1195,31 @@ const translateStatus = document.getElementById("translate-status");
 const translateProgress = document.getElementById("translate-progress");
 let translating = null; // the job being translated in the editor
 let translatorTurn = Promise.resolve();
+let translatorGpuFailed = false;
 
 // One translation at a time: the worker answers one request at once, and
 // files finishing in parallel or the editor may all ask. src may be unknown
 // (auto-detect on the graphics card); the model then reads it as English
 // but usually still translates. ponytail: GPU Whisper doesn't report the
 // language it detected; pass it through gpu-worker.js if this guess hurts.
+// It runs on the graphics card under the same settings as Whisper, and
+// falls back to the processor for good if the card fails.
 function translateTexts(texts, src, tgt, onProgress) {
-  const run = translatorTurn.then(async () => {
-    await translator.load(await loadManifest(), onProgress);
-    const msg = { type: "translate", texts, src: NLLB_CODES[src], tgt: NLLB_CODES[tgt] };
-    return (await translator.request(msg, [], onProgress)).texts;
-  });
+  const attempt = async () => {
+    const gpu = !translatorGpuFailed && engineSelect.value !== "cpu" && gpuAvailable();
+    try {
+      await translator.load(await loadManifest(), onProgress, { gpu, powerPreference: gpuPref() });
+      const msg = { type: "translate", texts, src: NLLB_CODES[src], tgt: NLLB_CODES[tgt] };
+      return (await translator.request(msg, [], onProgress)).texts;
+    } catch (err) {
+      if (!gpu) throw err;
+      console.warn("Translation on the graphics card failed, using the processor:", err);
+      translatorGpuFailed = true;
+      translator.crash(err);
+      return attempt();
+    }
+  };
+  const run = translatorTurn.then(attempt);
   translatorTurn = run.catch(() => {});
   return run;
 }

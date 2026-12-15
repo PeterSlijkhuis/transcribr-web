@@ -89,14 +89,6 @@ try {
   // The service worker reloads the page once to isolate it.
   await page.waitForFunction(() => self.crossOriginIsolated === true, null, { timeout: 15_000 });
 
-  // The optional waiting-room game: doesn't touch transcription state, so
-  // check it in isolation before anything else runs.
-  await page.click("#game-toggle");
-  assert.equal(await page.getAttribute("#flappy-canvas", "hidden"), null, "game canvas did not open");
-  await page.click("#flappy-canvas"); // flap once, just to exercise the input handler
-  await page.click("#game-toggle");
-  assert.notEqual(await page.getAttribute("#flappy-canvas", "hidden"), null, "game canvas did not close");
-
   // The verified engine harness ran diarization with 2 clusters; the
   // fixtures are synthesized TTS voices, so pin the count rather than rely
   // on the auto-detect threshold for them.

@@ -229,7 +229,7 @@ browser falls short. Phones and tablets usually don't have the memory.
 It depends on your CPU and the model. On a typical modern laptop with the
 Standard model, expect roughly the length of the recording. Fast is quicker,
 Accurate can take a 10-minute file 10 to 20 minutes. Speaker detection adds
-a bit on top. There's a small game to play while you wait.
+a bit on top.
 </details>
 
 <details>

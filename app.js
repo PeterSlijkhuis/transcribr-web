@@ -12,7 +12,6 @@ import { putTranscript, deleteTranscript, allTranscripts, transcriptRecord } fro
 import { downloadJson } from "./export/json.js";
 import { downloadSrt } from "./export/srt.js";
 import { downloadDocx } from "./export/docx.js";
-import { mountFlappyGame } from "./flappy.js";
 
 const SAMPLE_RATE = 16000; // both engines take 16kHz mono
 const LONG_RECORDING_WARN_SEC = 60 * 60; // soft warning threshold, see spec
@@ -1434,7 +1433,6 @@ async function processJob(job) {
     // the one it loaded. load() is a no-op if it is.
     await (onGpu ? loadGpu(onProgress) : engine.load(manifest, onProgress));
     if (onGpu) arm();
-    setGameAllowed(!onGpu);
     try {
       const result = await engine.request(
         { type: "transcribe", samples, language, modelUrl: onGpu ? model.onnx : model.url, dtype: model.onnxDtype },
@@ -1446,7 +1444,6 @@ async function processJob(job) {
       return result;
     } finally {
       clearTimeout(watchdog);
-      setGameAllowed(true);
     }
   };
 
@@ -1805,30 +1802,6 @@ window.addEventListener("beforeunload", (e) => {
   e.returnValue = "";
 });
 themeSelect.addEventListener("change", () => setTheme(themeSelect.value));
-
-const gameToggle = document.getElementById("game-toggle");
-const flappyCanvas = document.getElementById("flappy-canvas");
-let stopGame = null;
-gameToggle.addEventListener("click", () => {
-  if (stopGame) {
-    stopGame();
-    stopGame = null;
-    flappyCanvas.hidden = true;
-    gameToggle.textContent = "\u{1F3AE} Play while you wait";
-  } else {
-    flappyCanvas.hidden = false;
-    gameToggle.textContent = "Hide game";
-    stopGame = mountFlappyGame(flappyCanvas);
-    gameToggle.blur(); // so space flaps instead of pressing "Hide game"
-  }
-});
-
-// The graphics card can't draw the game smoothly while it transcribes, so
-// the game closes and its button hides until the file is done.
-function setGameAllowed(allowed) {
-  if (!allowed && stopGame) gameToggle.click();
-  gameToggle.hidden = !allowed;
-}
 
 if (checkCompat()) {
   engineBanner.hidden = false;

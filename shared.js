@@ -76,3 +76,12 @@ export const NLLB_CODES = {
   lb: "ltz_Latn", my: "mya_Mymr", bo: "bod_Tibt", tl: "tgl_Latn", mg: "plt_Latn", as: "asm_Beng", tt: "tat_Cyrl",
   ln: "lin_Latn", ha: "hau_Latn", ba: "bak_Cyrl", jw: "jav_Latn", su: "sun_Latn", yue: "yue_Hant",
 };
+
+/// Collapses a phrase said three or more times in a row to one ("check the
+/// engine, check the engine, check the engine," -> "check the engine,").
+/// Two in a row ("very, very") is ordinary speech and stays.
+/// Whisper loops like that on music and noise, and the translation model
+/// sometimes does too.
+export function collapseRepeats(text) {
+  return text.replace(/(\S.{0,80}?)(?:[\s,.!?;:]+\1){2,}/giu, "$1");
+}

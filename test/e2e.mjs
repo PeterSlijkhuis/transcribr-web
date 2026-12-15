@@ -88,6 +88,24 @@ try {
   await page.goto(`http://localhost:${PORT}/index.html`);
   // The service worker reloads the page once to isolate it.
   await page.waitForFunction(() => self.crossOriginIsolated === true, null, { timeout: 15_000 });
+  // The cached profile keeps the engines and also the transcripts an earlier
+  // run saved; drop those so only this run's files are listed.
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const req = indexedDB.open("transcribr-web");
+    // No database yet: abort, so the app still creates it with its store.
+    req.onupgradeneeded = () => req.transaction.abort();
+    req.onerror = () => (req.error?.name === "AbortError" ? resolve() : reject(req.error));
+    req.onsuccess = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("transcripts")) return resolve();
+      const tx = db.transaction("transcripts", "readwrite");
+      tx.objectStore("transcripts").clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = tx.onabort = () => reject(tx.error);
+    };
+  }));
+  await page.reload();
+  await page.waitForFunction(() => self.crossOriginIsolated === true, null, { timeout: 15_000 });
 
   // The optional waiting-room game: doesn't touch transcription state, so
   // check it in isolation before anything else runs.

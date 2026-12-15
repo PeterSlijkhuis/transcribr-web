@@ -1227,13 +1227,21 @@ translateTo.addEventListener("change", () => {
   try { localStorage.setItem("translate-to", translateTo.value); } catch (e) {}
 });
 
-function translateProgressed(msg) {
-  const [done, total] = msg.done !== undefined ? [msg.done, msg.total] : [msg.loaded, msg.total];
-  translateStatus.textContent = msg.done !== undefined
-    ? `Translating line ${done} of ${total}`
-    : `Downloading the translation model: ${mb(done)} of ${mb(total)} MB (first time only)`;
-  translateProgress.hidden = !total;
-  if (total) translateProgress.value = done / total;
+// Turns the translation worker's progress into [status text, fraction],
+// the fraction undefined where there's nothing to measure. One per run, as
+// it times the translating for the time-left guess.
+function translationStatus() {
+  let since = null;
+  return (p) => {
+    if (p.preparing) return ["Preparing the translation model, which can take a minute", undefined];
+    if (p.done === undefined) {
+      const size = p.total ? `: ${mb(p.loaded)} of ${mb(p.total)} MB` : "";
+      return [`Downloading the translation model${size} (first time only)`, p.total ? p.loaded / p.total : undefined];
+    }
+    since ??= performance.now();
+    const left = timeLeft((performance.now() - since) / 1000, p.done / p.total);
+    return [`Translating line ${p.done} of ${p.total}${left ? `, ${left}` : ""}`, p.done / p.total];
+  };
 }
 
 translateRun.addEventListener("click", async () => {
@@ -1250,7 +1258,13 @@ translateRun.addEventListener("click", async () => {
   translateRun.disabled = true;
   translateStatus.textContent = "Starting the translation model\u2026";
   try {
-    const texts = await translateTexts(rows.map((r) => r.transcribed_text), src, tgt, translateProgressed);
+    const status = translationStatus();
+    const texts = await translateTexts(rows.map((r) => r.transcribed_text), src, tgt, (p) => {
+      const [text, fraction] = status(p);
+      translateStatus.textContent = text;
+      translateProgress.hidden = fraction === undefined;
+      if (fraction !== undefined) translateProgress.value = fraction;
+    });
     checkpoint(job);
     rows.forEach((r, i) => (r.transcribed_text = texts[i]));
     job.translatedTo = tgt;
@@ -1462,10 +1476,10 @@ async function processJob(job) {
     // Undo in the editor brings back the original.
     const target = job.opts.translateTo;
     if (target && target !== job.language && job.rows.length) {
+      const status = translationStatus();
+      setStatus(job, "Waiting for the translation model");
       const texts = await translateTexts(job.rows.map((r) => r.transcribed_text), job.language, target, (p) =>
-        p.done !== undefined
-          ? setStatus(job, "Translating", p.done / p.total)
-          : setStatus(job, "Downloading the translation model", p.total ? p.loaded / p.total : undefined)
+        setStatus(job, ...status(p))
       );
       checkpoint(job);
       job.rows.forEach((r, i) => (r.transcribed_text = texts[i]));

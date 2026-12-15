@@ -274,18 +274,6 @@ progress::-moz-progress-bar {
 .step-heading[aria-expanded="false"] {
   margin-bottom: 0;
 }
-#waiting-game {
-  margin-bottom: 0.75rem;
-}
-#flappy-canvas {
-  display: block;
-  margin-top: 0.5rem;
-  max-width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-}
 .step-num {
   display: inline-grid;
   place-items: center;
@@ -1184,6 +1172,10 @@ input[type="checkbox"] {
 }
 .credits p { margin: 0 0 0.75rem; }
 .credits-small { font-size: 0.75rem; }
+.credits-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.credits a.btn { color: var(--brand-ink); text-decoration: none; }
+#about-dialog p { margin: 0; }
+.about-steps { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.5rem; }
 .credits a { color: inherit; }
 .credits-partners {
   display: flex;

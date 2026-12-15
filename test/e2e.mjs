@@ -88,14 +88,24 @@ try {
   await page.goto(`http://localhost:${PORT}/index.html`);
   // The service worker reloads the page once to isolate it.
   await page.waitForFunction(() => self.crossOriginIsolated === true, null, { timeout: 15_000 });
-
-  // The optional waiting-room game: doesn't touch transcription state, so
-  // check it in isolation before anything else runs.
-  await page.click("#game-toggle");
-  assert.equal(await page.getAttribute("#flappy-canvas", "hidden"), null, "game canvas did not open");
-  await page.click("#flappy-canvas"); // flap once, just to exercise the input handler
-  await page.click("#game-toggle");
-  assert.notEqual(await page.getAttribute("#flappy-canvas", "hidden"), null, "game canvas did not close");
+  // The cached profile keeps the engines and also the transcripts an earlier
+  // run saved; drop those so only this run's files are listed.
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const req = indexedDB.open("transcribr-web");
+    // No database yet: abort, so the app still creates it with its store.
+    req.onupgradeneeded = () => req.transaction.abort();
+    req.onerror = () => (req.error?.name === "AbortError" ? resolve() : reject(req.error));
+    req.onsuccess = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("transcripts")) return resolve();
+      const tx = db.transaction("transcripts", "readwrite");
+      tx.objectStore("transcripts").clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = tx.onabort = () => reject(tx.error);
+    };
+  }));
+  await page.reload();
+  await page.waitForFunction(() => self.crossOriginIsolated === true, null, { timeout: 15_000 });
 
   // The verified engine harness ran diarization with 2 clusters; the
   // fixtures are synthesized TTS voices, so pin the count rather than rely

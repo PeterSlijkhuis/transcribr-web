@@ -12,7 +12,6 @@ import { putTranscript, deleteTranscript, allTranscripts, transcriptRecord } fro
 import { downloadJson } from "./export/json.js";
 import { downloadSrt } from "./export/srt.js";
 import { downloadDocx } from "./export/docx.js";
-import { mountFlappyGame } from "./flappy.js";
 
 const SAMPLE_RATE = 16000; // both engines take 16kHz mono
 const LONG_RECORDING_WARN_SEC = 60 * 60; // soft warning threshold, see spec
@@ -585,7 +584,8 @@ function updateDoneStatus(job) {
   if (job.status !== "done") return;
   const n = speakerCount(job.rows);
   const took = job.tookSec ? `, took ${fmtClock(job.tookSec)}` : "";
-  setStatus(job, job.rows.length ? `Done: ${n} speaker${n === 1 ? "" : "s"}, ${fmtClock(job.durationSec)} long${took}` : "Done: no speech found");
+  const failed = job.translateError ? `. Not translated: ${job.translateError}` : "";
+  setStatus(job, job.rows.length ? `Done: ${n} speaker${n === 1 ? "" : "s"}, ${fmtClock(job.durationSec)} long${took}${failed}` : "Done: no speech found");
 }
 
 // ---- Downloads -------------------------------------------------------------
@@ -1195,18 +1195,31 @@ const translateStatus = document.getElementById("translate-status");
 const translateProgress = document.getElementById("translate-progress");
 let translating = null; // the job being translated in the editor
 let translatorTurn = Promise.resolve();
+let translatorGpuFailed = false;
 
 // One translation at a time: the worker answers one request at once, and
 // files finishing in parallel or the editor may all ask. src may be unknown
 // (auto-detect on the graphics card); the model then reads it as English
 // but usually still translates. ponytail: GPU Whisper doesn't report the
 // language it detected; pass it through gpu-worker.js if this guess hurts.
+// It runs on the graphics card under the same settings as Whisper, and
+// falls back to the processor for good if the card fails.
 function translateTexts(texts, src, tgt, onProgress) {
-  const run = translatorTurn.then(async () => {
-    await translator.load(await loadManifest(), onProgress);
-    const msg = { type: "translate", texts, src: NLLB_CODES[src], tgt: NLLB_CODES[tgt] };
-    return (await translator.request(msg, [], onProgress)).texts;
-  });
+  const attempt = async () => {
+    const gpu = !translatorGpuFailed && engineSelect.value !== "cpu" && gpuAvailable();
+    try {
+      await translator.load(await loadManifest(), onProgress, { gpu, powerPreference: gpuPref() });
+      const msg = { type: "translate", texts, src: NLLB_CODES[src], tgt: NLLB_CODES[tgt] };
+      return (await translator.request(msg, [], onProgress)).texts;
+    } catch (err) {
+      if (!gpu) throw err;
+      console.warn("Translation on the graphics card failed, using the processor:", err);
+      translatorGpuFailed = true;
+      translator.crash(err);
+      return attempt();
+    }
+  };
+  const run = translatorTurn.then(attempt);
   translatorTurn = run.catch(() => {});
   return run;
 }
@@ -1227,13 +1240,21 @@ translateTo.addEventListener("change", () => {
   try { localStorage.setItem("translate-to", translateTo.value); } catch (e) {}
 });
 
-function translateProgressed(msg) {
-  const [done, total] = msg.done !== undefined ? [msg.done, msg.total] : [msg.loaded, msg.total];
-  translateStatus.textContent = msg.done !== undefined
-    ? `Translating line ${done} of ${total}`
-    : `Downloading the translation model: ${mb(done)} of ${mb(total)} MB (first time only)`;
-  translateProgress.hidden = !total;
-  if (total) translateProgress.value = done / total;
+// Turns the translation worker's progress into [status text, fraction],
+// the fraction undefined where there's nothing to measure. One per run, as
+// it times the translating for the time-left guess.
+function translationStatus() {
+  let since = null;
+  return (p) => {
+    if (p.preparing) return ["Preparing the translation model, which can take a minute", undefined];
+    if (p.done === undefined) {
+      const size = p.total ? `: ${mb(p.loaded)} of ${mb(p.total)} MB` : "";
+      return [`Downloading the translation model${size} (first time only)`, p.total ? p.loaded / p.total : undefined];
+    }
+    since ??= performance.now();
+    const left = timeLeft((performance.now() - since) / 1000, p.done / p.total);
+    return [`Translating line ${p.done} of ${p.total}${left ? `, ${left}` : ""}`, p.done / p.total];
+  };
 }
 
 translateRun.addEventListener("click", async () => {
@@ -1250,7 +1271,13 @@ translateRun.addEventListener("click", async () => {
   translateRun.disabled = true;
   translateStatus.textContent = "Starting the translation model\u2026";
   try {
-    const texts = await translateTexts(rows.map((r) => r.transcribed_text), src, tgt, translateProgressed);
+    const status = translationStatus();
+    const texts = await translateTexts(rows.map((r) => r.transcribed_text), src, tgt, (p) => {
+      const [text, fraction] = status(p);
+      translateStatus.textContent = text;
+      translateProgress.hidden = fraction === undefined;
+      if (fraction !== undefined) translateProgress.value = fraction;
+    });
     checkpoint(job);
     rows.forEach((r, i) => (r.transcribed_text = texts[i]));
     job.translatedTo = tgt;
@@ -1407,7 +1434,6 @@ async function processJob(job) {
     // the one it loaded. load() is a no-op if it is.
     await (onGpu ? loadGpu(onProgress) : engine.load(manifest, onProgress));
     if (onGpu) arm();
-    setGameAllowed(!onGpu);
     try {
       const result = await engine.request(
         { type: "transcribe", samples, language, modelUrl: onGpu ? model.onnx : model.url, dtype: model.onnxDtype },
@@ -1419,7 +1445,6 @@ async function processJob(job) {
       return result;
     } finally {
       clearTimeout(watchdog);
-      setGameAllowed(true);
     }
   };
 
@@ -1462,14 +1487,20 @@ async function processJob(job) {
     // Undo in the editor brings back the original.
     const target = job.opts.translateTo;
     if (target && target !== job.language && job.rows.length) {
-      const texts = await translateTexts(job.rows.map((r) => r.transcribed_text), job.language, target, (p) =>
-        p.done !== undefined
-          ? setStatus(job, "Translating", p.done / p.total)
-          : setStatus(job, "Downloading the translation model", p.total ? p.loaded / p.total : undefined)
-      );
-      checkpoint(job);
-      job.rows.forEach((r, i) => (r.transcribed_text = texts[i]));
-      job.translatedTo = target;
+      const status = translationStatus();
+      setStatus(job, "Waiting for the translation model");
+      // A failed translation keeps the transcript rather than failing the file.
+      try {
+        const texts = await translateTexts(job.rows.map((r) => r.transcribed_text), job.language, target, (p) =>
+          setStatus(job, ...status(p))
+        );
+        checkpoint(job);
+        job.rows.forEach((r, i) => (r.transcribed_text = texts[i]));
+        job.translatedTo = target;
+      } catch (err) {
+        console.error("translation failed:", err);
+        job.translateError = String((err && err.message) || err);
+      }
     }
     job.tookSec = (performance.now() - jobStart) / 1000;
     finishJob(job);
@@ -1732,6 +1763,9 @@ document.getElementById("settings-open").addEventListener("click", () => {
   showCacheSize();
 });
 
+const aboutDialog = document.getElementById("about-dialog");
+document.getElementById("about-open").addEventListener("click", () => aboutDialog.showModal());
+
 const cacheSize = document.getElementById("cache-size");
 const cacheClear = document.getElementById("cache-clear");
 async function showCacheSize() {
@@ -1778,30 +1812,6 @@ window.addEventListener("beforeunload", (e) => {
   e.returnValue = "";
 });
 themeSelect.addEventListener("change", () => setTheme(themeSelect.value));
-
-const gameToggle = document.getElementById("game-toggle");
-const flappyCanvas = document.getElementById("flappy-canvas");
-let stopGame = null;
-gameToggle.addEventListener("click", () => {
-  if (stopGame) {
-    stopGame();
-    stopGame = null;
-    flappyCanvas.hidden = true;
-    gameToggle.textContent = "\u{1F3AE} Play while you wait";
-  } else {
-    flappyCanvas.hidden = false;
-    gameToggle.textContent = "Hide game";
-    stopGame = mountFlappyGame(flappyCanvas);
-    gameToggle.blur(); // so space flaps instead of pressing "Hide game"
-  }
-});
-
-// The graphics card can't draw the game smoothly while it transcribes, so
-// the game closes and its button hides until the file is done.
-function setGameAllowed(allowed) {
-  if (!allowed && stopGame) gameToggle.click();
-  gameToggle.hidden = !allowed;
-}
 
 if (checkCompat()) {
   engineBanner.hidden = false;

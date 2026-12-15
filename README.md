@@ -36,19 +36,24 @@ No server, no install, no upload. Your audio never leaves your machine.
 Drop in an audio or video file and get back a transcript with speaker labels,
 ready to export. [Whisper](https://github.com/ggml-org/whisper.cpp) and a
 speaker-diarization pipeline ([sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx))
-are compiled to WebAssembly and run on your own CPU, inside the browser tab.
+are compiled to WebAssembly and run on your own processor, or on your graphics
+card through WebGPU, inside the browser tab. Translation into another language
+runs the same way, with Meta's [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M).
 
 | | |
 | --- | --- |
 | 🎙️ **Transcription** | Whisper in three sizes, in about 100 languages |
-| 🌐 **Translation** | Into any of 97 languages, by translating the transcript after it's made, in the browser |
+| 🌐 **Translation** | From and to any of 97 languages with NLLB-200, after transcription, in the browser |
+| 🖥️ **Graphics card** | Runs Whisper and the translation on WebGPU when your device has a usable GPU, several times faster |
 | 👥 **Speaker detection** | Finds who spoke when, automatically or for a fixed number of speakers |
 | ▶️ **Listen along** | Built-in player; click any timestamp to play from there, and the line being played is highlighted |
-| ✏️ **Editing** | Rename speakers, reassign a sentence, fix wording, split or merge lines, find & replace |
+| ✏️ **Editing** | Rename speakers, reassign a sentence, fix wording, split or merge lines, find & replace, one line per speaker turn or per sentence |
 | 📄 **Export** | CSV, JSON, SRT subtitles and Word (DOCX) |
 | 📦 **Batch queue** | Drop several files at once; on a graphics card the next files detect speakers while one transcribes |
 | 🔒 **Private** | No backend, no analytics, no upload |
-| ⚡ **Cached** | Engines download once, then load from the browser cache |
+| 💾 **Kept** | Finished transcripts and your edits stay in this browser between visits; recordings are never stored |
+| ⚡ **Cached** | Engines and models download once, then load from the browser cache |
+| 📲 **Installable** | Install it from the browser's address bar to open it like a desktop app |
 
 ## How to use it
 
@@ -76,7 +81,10 @@ played is highlighted), and press **Ctrl+Space** to play or pause, even
 while typing. Every line is editable in place, like a word processor:
 **Enter** splits a line, **Backspace** at its start joins it to the one
 above, **Alt+1-9** gives it to another speaker, and **Ctrl+Z** undoes any
-of it. Rename "Speaker 1" to "Interviewer" in the side panel, fix a
+of it. **Lines** switches between one line per speaker turn and one line
+per sentence (each with its own speaker and time; the Word download follows
+it). **Translate** turns the transcript into another language and **Undo**
+brings the original back. Rename "Speaker 1" to "Interviewer" in the side panel, fix a
 misheard name with **Find** (Ctrl+F): every match is highlighted, **Enter**
 and **Shift+Enter** (or the arrows) step through them, and **Replace** or
 **Replace all** fixes them. Then
@@ -99,18 +107,21 @@ none of them:
 3. `coi-serviceworker.js` re-issues the page's own requests with extra
    response headers (needed for `SharedArrayBuffer`). It never adds a new
    destination or new data.
-4. On a graphics card only: Transformers.js from jsDelivr and the ONNX
-   Whisper model from Hugging Face, also downloaded once and cached.
+4. On a graphics card, or when you translate: Transformers.js from jsDelivr
+   and the ONNX Whisper or NLLB-200 model from Hugging Face, also downloaded
+   once and cached.
 
 Your audio is decoded locally (`AudioContext`) and handed to the engines
 only as in-memory `postMessage` data between your tab and its workers.
 Check it yourself: open DevTools → Network while transcribing, or read
 `app.js` and `engines/*.js`.
 
-The flip side: nothing is saved for you either. Files and transcripts live
-only in the open tab, and closing or reloading it loses them, so download
-what you need first (the page asks before it closes with files in it).
-**Clear finished files** removes done files from the list, and
+What stays on your computer: finished transcripts and your edits are kept in
+this browser (IndexedDB), so they are still there after a reload. Your
+recordings are never stored; to play a reopened transcript, add the
+recording again. Files still waiting or running are lost on reload, and the
+page asks before it closes with any in the list. **Remove** on a file, or
+**Clear finished files**, deletes its transcript from the browser, and
 **⚙️ Settings → Delete downloads** frees the space the cached engines and
 models take.
 
@@ -120,11 +131,16 @@ The model is picked automatically for your device; to choose one yourself, use *
 **Standard**; drop to **Fast** on an older laptop, step up to **Accurate**
 for hard audio (accents, noise, crosstalk) if you can wait.
 
-| Tier | Whisper model | Parameters | Download | Good on | Speed |
-| --- | --- | --- | --- | --- | --- |
-| Fast | `tiny`, 5-bit (`ggml-tiny-q5_1`) | 39 M | 32 MB | Any laptop from the last decade | Real-time or faster on one core |
-| Standard (default) | `small`, 5-bit (`ggml-small-q5_1`) | 244 M | 190 MB | A 4+ core CPU from the last ~5 years | Roughly real-time with 4 threads |
-| Accurate | `medium`, 5-bit (`ggml-medium-q5_0`) | 769 M | 514 MB | An 8+ core CPU | Several times slower than real-time |
+| Tier | On the processor | Parameters | Download | Good on | Speed | On a graphics card |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fast | `tiny`, 5-bit (`ggml-tiny-q5_1`) | 39 M | 32 MB | Any laptop from the last decade | Real-time or faster on one core | `whisper-tiny` |
+| Standard (default) | `small`, 5-bit (`ggml-small-q5_1`) | 244 M | 190 MB | A 4+ core CPU from the last ~5 years | Roughly real-time with 4 threads | `whisper-small` |
+| Accurate | `medium`, 5-bit (`ggml-medium-q5_0`) | 769 M | 514 MB | An 8+ core CPU | Several times slower than real-time | `whisper-large-v3-turbo` (809 M, about 1.6 GB) |
+
+On a graphics card the app runs the
+[onnx-community](https://huggingface.co/onnx-community) ONNX exports of
+the models in the last column (encoder fp32, or fp16 for large-v3-turbo;
+decoder 4-bit), so the first GPU run downloads its own copy.
 
 ### What actually differs between the tiers
 
@@ -138,8 +154,8 @@ data, in different sizes. A bigger model has more capacity, so it:
 - hallucinates less (inventing or repeating text during silence or music).
 
 The cost is roughly linear in size: about 6x more compute and memory from
-Fast to Standard, and another 3x from Standard to Accurate. Everything runs
-on your CPU, so that cost is your wait time.
+Fast to Standard, and another 3x from Standard to Accurate. On the
+processor that cost is your wait time; a graphics card shrinks it.
 
 ### Why these models
 
@@ -175,8 +191,22 @@ transcription:
 | [NVIDIA NeMo TitaNet-large](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/titanet_large) | Turns each speech chunk into a "voiceprint" so chunks from the same person cluster together |
 
 Both are the ONNX exports from the sherpa-onnx project, bundled into the
-diarization engine (about 100 MB). A first run with the Standard model
-therefore downloads roughly 320 MB in total. After that it is cached.
+diarization engine (sherpa-onnx 2.0.4, about 100 MB), and they always run
+on the processor. A first run with the Standard model therefore downloads
+roughly 320 MB in total. After that it is cached.
+
+### Translation model
+
+Translation uses Meta's
+[NLLB-200 distilled 600M](https://huggingface.co/Xenova/nllb-200-distilled-600M)
+through Transformers.js, only when you ask for a translation. The app
+transcribes in the spoken language first, then translates the text, which is
+far better than Whisper's own translate mode and works between any two of 97
+languages, not only into English. It follows the **Run on** setting: on a
+graphics card with fp16 support it's about 1.25 GB (`q4f16`), on the
+processor about 900 MB (`q8`). If the graphics card fails, it falls back to
+the processor. No smaller browser model we tried matched it for
+any-to-any translation.
 
 ## FAQ
 
@@ -229,7 +259,7 @@ browser falls short. Phones and tablets usually don't have the memory.
 It depends on your CPU and the model. On a typical modern laptop with the
 Standard model, expect roughly the length of the recording. Fast is quicker,
 Accurate can take a 10-minute file 10 to 20 minutes. Speaker detection adds
-a bit on top. There's a small game to play while you wait.
+a bit on top.
 </details>
 
 <details>
@@ -268,18 +298,22 @@ can be slow or run out of memory. Splitting very long recordings helps.
 <details>
 <summary><strong>Does it work offline?</strong></summary>
 
-After the first run, mostly yes: engines and models are kept in the
-browser's Cache Storage. You still need to load the page itself, and
-picking a model you haven't used before downloads it once.
+After the first run, yes: the page, engines and models are kept in the
+browser's cache, so it opens and transcribes without a connection. Picking
+a model you haven't used before, or translating for the first time,
+downloads it once. You can also install it as an app from the browser's
+address bar.
 </details>
 
 <details>
 <summary><strong>Are my edits saved?</strong></summary>
 
-Only in the open tab. Nothing is stored on a server (there isn't one), so
-download your transcript before closing the page. The page asks for
-confirmation if you try to close or reload it while finished transcripts
-are open.
+Yes, in this browser. Finished transcripts and every edit are saved
+automatically (IndexedDB) and come back when you reopen the page. Nothing is
+stored on a server (there isn't one), and the recordings themselves are not
+kept, so add the recording again to play along. Clearing the browser's site
+data, or **Remove** on a file, deletes the saved transcript, so download
+anything you need to keep.
 </details>
 
 <details>
@@ -291,9 +325,10 @@ Everything Whisper supports (about 100 languages). Leave the language on
 To translate, set **Translate to** before you start. The app always
 transcribes in the spoken language first, then translates the text with
 Meta's NLLB-200 model, which is far better than Whisper's own built-in
-translation and isn't limited to English. The model is a one-time download
-of about 900 MB and runs in the browser like everything else, so the text
-never leaves your computer. In the transcript, **Undo** brings back the
+translation and isn't limited to English. It runs where Whisper runs, per
+the graphics card setting: on a graphics card it's a one-time download of
+about 1.25 GB, on the processor about 900 MB. Either way it runs in the
+browser, so the text never leaves your computer. In the transcript, **Undo** brings back the
 original, and **Translate** turns it into another language, from and to
 whichever languages you pick. Latin, Breton and Hawaiian can be transcribed
 but not translated.
@@ -311,9 +346,10 @@ remove a speaker to fold its lines into another.
 <details>
 <summary><strong>How do I clear the downloaded engines?</strong></summary>
 
-Clear site data for the page in your browser settings (or DevTools →
-Application → Storage → Clear site data). Old engine versions are cleaned
-up automatically when the app updates.
+**⚙️ Settings → Delete downloads** shows how much space they take and
+deletes them; the next file downloads what it needs again. Saved
+transcripts are not touched. Old engine versions are cleaned up
+automatically when the app updates.
 </details>
 
 ## For developers
@@ -335,10 +371,10 @@ them client-side. Opening `index.html` via `file://` does not work.
 
 ```sh
 npm test          # unit tests: merge logic and exporters
-npm run e2e       # real engines + fixture audio in headless Chromium
+npm run e2e       # real engines + fixture audio, headless (BROWSER=chromium|firefox|webkit)
 ```
 
-`.github/workflows/deploy-pages.yml` runs both on every pull request and on
+`.github/workflows/deploy-pages.yml` runs both, the e2e check in all three browsers, on every pull request and on
 `master`, then deploys to GitHub Pages from `master`. To redeploy without a
 new commit, run it manually (Actions → Test and deploy → Run workflow).
 
@@ -351,19 +387,30 @@ flowchart LR
   D --> W[whisper.cpp worker<br/>what was said]
   S --> M[merge.js<br/>max time overlap]
   W --> M
-  M --> E[Editor + exports<br/>CSV · JSON · SRT · DOCX]
+  M --> T[translate worker<br/>NLLB-200, optional]
+  T --> E[Editor + exports<br/>CSV · JSON · SRT · DOCX]
+  E --> K[saved.js<br/>IndexedDB]
 ```
 
 - One Web Worker per engine. Emscripten's runtime exposes globals
   (`Module`, `HEAPU8`, ...), so two engines can't share a worker.
 - `engines/whisper-worker.js` runs whisper.cpp and watches stderr for
   `whisper_print_timings: total time` to know a run finished.
+- `engines/gpu-worker.js` runs Whisper on WebGPU with Transformers.js
+  instead, when the graphics card is used; on failure the file finishes on
+  `whisper-worker.js`.
 - `engines/sherpa-worker.js` runs sherpa-onnx diarization at 16 kHz.
+- `engines/translate-worker.js` translates the finished lines with
+  NLLB-200 on WebGPU or WASM.
 - `merge.js` gives each transcript segment to the speaker that overlaps it
   most, splits segments that straddle a speaker change, and numbers
   speakers by first appearance.
 - The editor changes the same rows every exporter reads, so edits show up
-  in every export with no save step.
+  in every export with no save step. `saved.js` keeps finished transcripts
+  in IndexedDB (never the audio).
+- `coi-serviceworker.js` adds the cross-origin isolation headers and
+  caches the app shell, so the page works offline and can be installed
+  (`manifest.webmanifest`).
 - `export/` writes CSV, JSON, SRT, and a hand-built minimal DOCX. The
   CSV/JSON schema matches a companion desktop app, so output from either
   feeds the same analysis pipeline.
@@ -375,8 +422,10 @@ See `docs/superpowers/specs/` for the full design.
 | Path | What's there |
 | --- | --- |
 | `index.html`, `styles.css`, `app.js` | The page, file queue and rendering |
-| `engines/` | The two worker wrappers, cached-fetch helper, engine manifest |
-| `merge.js`, `shared.js` | Speaker/transcript merge logic, formatting helpers |
+| `engines/` | The worker wrappers (whisper.cpp, WebGPU, sherpa-onnx, translation), cached-fetch helper, engine manifest |
+| `merge.js`, `shared.js` | Speaker/transcript merge logic, formatting helpers, language codes |
+| `saved.js` | Saved transcripts in IndexedDB |
+| `coi-serviceworker.js`, `manifest.webmanifest` | Cross-origin isolation, offline cache, install |
 | `export/` | CSV, JSON, SRT, DOCX writers |
 | `engines-build/` | CI-only scripts that build and publish the WASM engines |
 | `test/` | Unit tests, the Playwright e2e check, a local dev server |
@@ -400,7 +449,9 @@ Built on:
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) with the
   pyannote segmentation-3.0 and NeMo TitaNet speaker models
 - [Transformers.js](https://github.com/huggingface/transformers.js) (Apache-2.0)
-  for the graphics card engine
+  for the graphics card engine and translation
+- Meta's [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M)
+  (CC-BY-NC-4.0) for translation
 - [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (MIT) for
   cross-origin isolation
 

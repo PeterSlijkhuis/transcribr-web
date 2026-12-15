@@ -6,7 +6,9 @@
 # fork's owner enables them under its Actions tab.
 # Limit: GITHUB_TOKEN may not change files under .github/workflows, so a
 # sync that includes a workflow change fails; press "Sync fork" on the
-# fork's page that time.
+# fork's page that time. To lift the limit, add a repository secret
+# SYNC_TOKEN in the fork: a fine-grained personal access token for the fork
+# with Contents and Workflows set to read and write.
 name: Sync fork
 
 on:
@@ -28,7 +30,7 @@ jobs:
     steps:
       - name: Sync master with the original repository
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
           before=$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)
           gh repo sync "$GITHUB_REPOSITORY" --branch master

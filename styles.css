@@ -274,18 +274,6 @@ progress::-moz-progress-bar {
 .step-heading[aria-expanded="false"] {
   margin-bottom: 0;
 }
-#waiting-game {
-  margin-bottom: 0.75rem;
-}
-#flappy-canvas {
-  display: block;
-  margin-top: 0.5rem;
-  max-width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-}
 .step-num {
   display: inline-grid;
   place-items: center;

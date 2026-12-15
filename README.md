@@ -229,7 +229,7 @@ browser falls short. Phones and tablets usually don't have the memory.
 It depends on your CPU and the model. On a typical modern laptop with the
 Standard model, expect roughly the length of the recording. Fast is quicker,
 Accurate can take a 10-minute file 10 to 20 minutes. Speaker detection adds
-a bit on top. There's a small game to play while you wait.
+a bit on top.
 </details>
 
 <details>
@@ -291,9 +291,10 @@ Everything Whisper supports (about 100 languages). Leave the language on
 To translate, set **Translate to** before you start. The app always
 transcribes in the spoken language first, then translates the text with
 Meta's NLLB-200 model, which is far better than Whisper's own built-in
-translation and isn't limited to English. The model is a one-time download
-of about 900 MB and runs in the browser like everything else, so the text
-never leaves your computer. In the transcript, **Undo** brings back the
+translation and isn't limited to English. It runs where Whisper runs, per
+the graphics card setting: on a graphics card it's a one-time download of
+about 1.25 GB, on the processor about 900 MB. Either way it runs in the
+browser, so the text never leaves your computer. In the transcript, **Undo** brings back the
 original, and **Translate** turns it into another language, from and to
 whichever languages you pick. Latin, Breton and Hawaiian can be transcribed
 but not translated.

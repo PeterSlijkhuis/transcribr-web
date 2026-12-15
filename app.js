@@ -584,7 +584,8 @@ function updateDoneStatus(job) {
   if (job.status !== "done") return;
   const n = speakerCount(job.rows);
   const took = job.tookSec ? `, took ${fmtClock(job.tookSec)}` : "";
-  setStatus(job, job.rows.length ? `Done: ${n} speaker${n === 1 ? "" : "s"}, ${fmtClock(job.durationSec)} long${took}` : "Done: no speech found");
+  const failed = job.translateError ? `. Not translated: ${job.translateError}` : "";
+  setStatus(job, job.rows.length ? `Done: ${n} speaker${n === 1 ? "" : "s"}, ${fmtClock(job.durationSec)} long${took}${failed}` : "Done: no speech found");
 }
 
 // ---- Downloads -------------------------------------------------------------
@@ -1488,12 +1489,18 @@ async function processJob(job) {
     if (target && target !== job.language && job.rows.length) {
       const status = translationStatus();
       setStatus(job, "Waiting for the translation model");
-      const texts = await translateTexts(job.rows.map((r) => r.transcribed_text), job.language, target, (p) =>
-        setStatus(job, ...status(p))
-      );
-      checkpoint(job);
-      job.rows.forEach((r, i) => (r.transcribed_text = texts[i]));
-      job.translatedTo = target;
+      // A failed translation keeps the transcript rather than failing the file.
+      try {
+        const texts = await translateTexts(job.rows.map((r) => r.transcribed_text), job.language, target, (p) =>
+          setStatus(job, ...status(p))
+        );
+        checkpoint(job);
+        job.rows.forEach((r, i) => (r.transcribed_text = texts[i]));
+        job.translatedTo = target;
+      } catch (err) {
+        console.error("translation failed:", err);
+        job.translateError = String((err && err.message) || err);
+      }
     }
     job.tookSec = (performance.now() - jobStart) / 1000;
     finishJob(job);

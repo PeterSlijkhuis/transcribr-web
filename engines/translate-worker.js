@@ -14,10 +14,10 @@
 import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js";
 
 const MODEL = "Xenova/nllb-200-distilled-600M";
-// Lines per call. On the processor a line takes seconds, so small batches
-// keep the bar moving instead of sitting still for a minute; the graphics
-// card gains from bigger ones.
-let batch = 2;
+// One line per call. Transformers.js 3.8.1 doesn't stop a finished line
+// while others in the same batch are still going: it keeps generating past
+// the end token, and that text comes back as repeats ("I'm sorry. I'm
+// sorry. ...") after the real translation.
 let translator = null;
 
 async function load({ gpu, powerPreference }) {
@@ -32,7 +32,6 @@ async function load({ gpu, powerPreference }) {
       env.backends.onnx.webgpu.adapter = adapter;
       device = "webgpu";
       dtype = "q4f16";
-      batch = 8;
     }
   }
   const files = {};
@@ -64,12 +63,17 @@ async function translate(texts, src, tgt) {
   // Blank lines stay blank; the model would invent text for them.
   const todo = texts.map((t, i) => [t.trim(), i]).filter(([t]) => t);
   self.postMessage({ type: "progress", done: 0, total: todo.length });
-  for (let b = 0; b < todo.length; b += batch) {
-    const lines = todo.slice(b, b + batch);
-    const res = await translator(lines.map(([t]) => t), { src_lang: src, tgt_lang: tgt });
-    res.forEach((r, k) => (out[lines[k][1]] = r.translation_text));
-    self.postMessage({ type: "progress", done: Math.min(b + batch, todo.length), total: todo.length });
+  for (const [n, [text, i]] of todo.entries()) {
+    // A cap on the length, so a line that loops stops near its own size
+    // (about 4 characters per token, with room for a longer language).
+    const [r] = await translator(text, { src_lang: src, tgt_lang: tgt, max_new_tokens: Math.ceil(text.length / 2) + 16 });
+    out[i] = r.translation_text;
+    self.postMessage({ type: "progress", done: n + 1, total: todo.length });
   }
+  // fp16 maths on some cards overflows and the model returns nothing, with
+  // no error. Fail instead, so the app retries on the processor.
+  const empty = todo.filter(([, i]) => !String(out[i] || "").trim()).length;
+  if (todo.length && empty > todo.length / 2) throw new Error(`the model returned no text for ${empty} of ${todo.length} lines`);
   return out;
 }
 

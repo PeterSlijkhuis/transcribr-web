@@ -6,7 +6,7 @@
 // diarize in the sherpa worker while transcribing in the whisper worker,
 // merge here.
 import { assignSpeakers } from "./merge.js";
-import { speakerCount, fmtClock, renameSpeakers, timeLeft, estimate, NLLB_CODES } from "./shared.js";
+import { speakerCount, fmtClock, renameSpeakers, timeLeft, estimate, NLLB_CODES, collapseRepeats } from "./shared.js";
 import { downloadCsv } from "./export/csv.js";
 import { putTranscript, deleteTranscript, allTranscripts, transcriptRecord } from "./saved.js";
 import { downloadJson } from "./export/json.js";
@@ -1504,7 +1504,10 @@ async function processJob(job) {
     const diar = await diarizing;
     const dsegs = diar.segments.map((s) => ({ s: s.start, e: s.end, spk: s.speaker }));
 
-    job.rows = assignSpeakers(tr.segments, dsegs);
+    // Whisper loops on music and noise ("check the engine, check the
+    // engine, ..."); keep one copy of the phrase.
+    const segments = tr.segments.map((seg) => ({ ...seg, text: collapseRepeats(seg.text) }));
+    job.rows = assignSpeakers(segments, dsegs);
     job.language = language !== "auto" ? language : tr.language;
     // Transcribe in the spoken language, then translate the text: much
     // better than Whisper's own translate, and not only into English.

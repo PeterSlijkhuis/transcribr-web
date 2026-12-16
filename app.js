@@ -12,6 +12,8 @@ import { putTranscript, deleteTranscript, allTranscripts, transcriptRecord } fro
 import { downloadJson } from "./export/json.js";
 import { downloadSrt } from "./export/srt.js";
 import { downloadDocx } from "./export/docx.js";
+import { triggerDownload } from "./export/download.js";
+import { isDocument, readDocument } from "./documents.js";
 
 const SAMPLE_RATE = 16000; // both engines take 16kHz mono
 const LONG_RECORDING_WARN_SEC = 60 * 60; // soft warning threshold, see spec
@@ -578,6 +580,7 @@ function stopEstimatedProgress(job) {
 function updateDoneStatus(job) {
   if (job.status !== "done") return;
   const n = speakerCount(job.rows);
+  if (job.kind === "document") return setStatus(job, `Opened: ${job.rows.length} paragraph${job.rows.length === 1 ? "" : "s"}`);
   const took = job.tookSec ? `, took ${fmtClock(job.tookSec)}` : "";
   setStatus(job, job.rows.length ? `Done: ${n} speaker${n === 1 ? "" : "s"}, ${fmtClock(job.durationSec)} long${took}` : "Done: no speech found");
 }
@@ -594,6 +597,7 @@ function exportMenu(job, summaryClass) {
     <div class="menu-list">
       <button type="button" class="export-docx">Word document <small>.docx</small></button>
       <button type="button" class="export-original" hidden>Word document <small>.docx</small></button>
+      <button type="button" class="export-txt" hidden>Text <small>.txt</small></button>
       <button type="button" class="export-srt">Subtitles <small>.srt</small></button>
       <button type="button" class="export-csv">Spreadsheet <small>.csv</small></button>
       <button type="button" class="export-json">Data <small>.json</small></button>
@@ -601,9 +605,16 @@ function exportMenu(job, summaryClass) {
   `;
   const baseName = job.name.replace(/\.[^.]+$/, "");
   const rows = () => renameSpeakers(job.rows, job.names);
+  // An opened document has no speakers or times: Word and plain text only.
+  const doc = job.kind === "document";
+  const suffix = doc ? "_edited" : "_transcript";
+  const lang = () => (job.translatedTo ? "_" + job.translatedTo : "");
+  for (const kind of ["srt", "csv", "json"]) menu.querySelector(`.export-${kind}`).hidden = doc;
+  menu.querySelector(".export-txt").hidden = !doc;
   const actions = {
-    docx: () => downloadDocx(baseName, rows(), `${baseName}_transcript${job.translatedTo ? "_" + job.translatedTo : ""}.docx`, editorLayout.value === "lines"),
-    original: () => downloadDocx(baseName, renameSpeakers(job.original.rows, job.names), `${baseName}_transcript_${job.original.language || "original"}.docx`, editorLayout.value === "lines"),
+    docx: () => downloadDocx(baseName, rows(), `${baseName}${suffix}${lang()}.docx`, editorLayout.value === "lines", doc),
+    original: () => downloadDocx(baseName, renameSpeakers(job.original.rows, job.names), `${baseName}${suffix}_${job.original.language || "original"}.docx`, editorLayout.value === "lines", doc),
+    txt: () => triggerDownload(new Blob([job.rows.map((r) => r.transcribed_text).join("\n\n") + "\n"], { type: "text/plain" }), `${baseName}${suffix}${lang()}.txt`),
     srt: () => downloadSrt(rows(), `${baseName}_transcript.srt`),
     csv: () => downloadCsv(rows(), `${baseName}_transcript.csv`),
     json: () => downloadJson(job.name, job.durationSec, rows(), { model: job.model, translatedTo: job.translatedTo }, `${baseName}_transcript.json`),
@@ -677,11 +688,12 @@ editorAudioPick.querySelector("input").addEventListener("change", (e) => {
 
 function openEditor(job) {
   current = job;
+  editor.classList.toggle("doc", job.kind === "document");
   editorName.textContent = job.name;
   editorExport.replaceChildren(exportMenu(job, "btn btn-sm"));
   if (!job.url) editorAudio.removeAttribute("src");
   else if (editorAudio.src !== job.url) editorAudio.src = job.url;
-  editorAudioPick.hidden = !!job.url;
+  editorAudioPick.hidden = !!job.url || job.kind === "document";
   editorAudio.playbackRate = +editorSpeed.value;
   undoBtn.disabled = !job.undo.length;
   findCount.textContent = "";
@@ -733,7 +745,9 @@ editor.addEventListener("cancel", (e) => {
 
 function render(job) {
   const n = speakerCount(job.rows);
-  editorMeta.textContent = `${n} speaker${n === 1 ? "" : "s"} · ${fmtClock(job.durationSec)}`;
+  editorMeta.textContent = job.kind === "document"
+    ? `Document · ${job.rows.length} paragraph${job.rows.length === 1 ? "" : "s"}`
+    : `${n} speaker${n === 1 ? "" : "s"} · ${fmtClock(job.durationSec)}`;
   renderSpeakers(job);
   renderTranscript(job);
 }
@@ -944,7 +958,7 @@ function onLineKey(job, i, text, e) {
   } else if (e.key === "ArrowDown" && caret && pos === text.value.length && i < last) {
     e.preventDefault();
     focusRow(i + 1, 0);
-  } else if (e.altKey && /^Digit[1-9]$/.test(e.code)) {
+  } else if (e.altKey && /^Digit[1-9]$/.test(e.code) && job.kind !== "document") {
     e.preventDefault();
     assignSpeaker(job, i, allSpeakerIds(job)[+e.code.slice(5) - 1]);
     focusRow(i, pos);
@@ -1459,6 +1473,7 @@ function finishJob(job) {
   if (job.file) job.url = URL.createObjectURL(job.file);
   saveJob(job, 0);
   const actions = job.el.querySelector(".job-actions");
+  if (job.kind === "document") actions.querySelector(".job-open").textContent = "Open document";
   actions.querySelector(".job-open").addEventListener("click", () => openEditor(job));
   actions.append(exportMenu(job, "btn btn-sm btn-ghost"));
   actions.hidden = false;
@@ -1731,6 +1746,22 @@ function addJob(file, opts) {
   enqueue(job);
 }
 
+// A text document skips transcription: its paragraphs open straight in the
+// editor, without player, speakers or times, to edit, translate and
+// pseudonymize.
+async function openDocument(file) {
+  const job = { id: crypto.randomUUID(), created: Date.now(), name: file.name, kind: "document", rows: [], names: {}, extraSpeakers: [], durationSec: 0, undo: [] };
+  showJob(job);
+  setStatus(job, "Reading the document");
+  try {
+    job.rows = (await readDocument(file)).map((t) => ({ speaker_id: "", timestamp_start: 0, timestamp_end: 0, transcribed_text: t }));
+    finishJob(job);
+  } catch (err) {
+    console.error("document not opened:", err);
+    failJob(job, `Can't open this file: ${(err && err.message) || err}`);
+  }
+}
+
 function showJob(job) {
   job.el = jobElement(job.name);
   job.el.job = job;
@@ -1857,7 +1888,10 @@ function queueFiles(fileList) {
   // Ask the browser not to clear the saved engines and models when disk
   // space runs low. Chrome decides silently, Firefox asks once.
   navigator.storage?.persisted?.().then((kept) => kept || navigator.storage.persist()).catch((e) => console.warn("Persistent storage request failed:", e));
-  for (const file of fileList) stageFile(file);
+  for (const file of fileList) {
+    if (isDocument(file)) openDocument(file);
+    else stageFile(file);
+  }
   updateStaged();
 }
 

@@ -59,9 +59,9 @@
     <div id="files-body" class="panel-body">
       <div class="collapsible-inner">
       <label id="dropzone" for="file-input" class="dropzone">
-        <input type="file" id="file-input" accept="audio/*,video/*" multiple />
+        <input type="file" id="file-input" accept="audio/*,video/*,.txt,.md,.csv,.tsv,.docx,.pdf" multiple />
         <span class="dropzone-icon" aria-hidden="true">&#8593;</span>
-        <span class="dropzone-text"><strong>Drop audio or video files here</strong><br />or click to choose files</span>
+        <span class="dropzone-text"><strong>Drop audio or video files here</strong><br />or click to choose files. Text documents (Word, PDF, txt, csv) open straight in the editor to translate or pseudonymize.</span>
       </label>
       <div id="options" class="options">
         <div class="field">
@@ -126,7 +126,7 @@
       <li><a href="https://www.utwente.nl/en/" target="_blank" rel="noopener noreferrer"><img src="logos/utwente.png" alt="University of Twente" height="40" /></a></li>
       <li><a href="https://bmslab.utwente.nl/" target="_blank" rel="noopener noreferrer"><img src="logos/bmslab.png" alt="The BMS Lab" height="40" /></a></li>
     </ul>
-    <p class="credits-small">Built on <a href="https://github.com/ggml-org/whisper.cpp" target="_blank" rel="noopener noreferrer">whisper.cpp</a> and OpenAI's Whisper models, <a href="https://github.com/k2-fsa/sherpa-onnx" target="_blank" rel="noopener noreferrer">sherpa-onnx</a> with pyannote and NeMo speaker models, <a href="https://github.com/huggingface/transformers.js" target="_blank" rel="noopener noreferrer">Transformers.js</a> with Meta's NLLB-200 translation model and Davlan's multilingual name recognition model, and <a href="https://github.com/gzuidhof/coi-serviceworker" target="_blank" rel="noopener noreferrer">coi-serviceworker</a>. The University of Twente and BMS Lab logos belong to their owners.</p>
+    <p class="credits-small">Built on <a href="https://github.com/ggml-org/whisper.cpp" target="_blank" rel="noopener noreferrer">whisper.cpp</a> and OpenAI's Whisper models, <a href="https://github.com/k2-fsa/sherpa-onnx" target="_blank" rel="noopener noreferrer">sherpa-onnx</a> with pyannote and NeMo speaker models, <a href="https://github.com/huggingface/transformers.js" target="_blank" rel="noopener noreferrer">Transformers.js</a> with Meta's NLLB-200 translation model and Davlan's multilingual name recognition model, <a href="https://github.com/mozilla/pdf.js" target="_blank" rel="noopener noreferrer">pdf.js</a> and <a href="https://github.com/gzuidhof/coi-serviceworker" target="_blank" rel="noopener noreferrer">coi-serviceworker</a>. The University of Twente and BMS Lab logos belong to their owners.</p>
   </footer>
 
   <!-- The transcript editor: a full-page view over the file list (Back or
@@ -274,6 +274,7 @@
         <li><strong>Find the speakers.</strong> A second model (sherpa-onnx) works out who spoke when, and each sentence is given to the speaker talking at that moment.</li>
         <li><strong>Translate, if you ask.</strong> Once you've corrected it in the editor, the text can be translated between 97 languages with Meta's NLLB-200 model, also in the browser.</li>
         <li><strong>Pseudonymize, if you ask.</strong> A name recognition model and a few patterns replace names, places, organisations and contact details with placeholders like [PERSON 1], also in the browser. It misses some, so read the text before sharing.</li>
+        <li><strong>Documents too.</strong> Word, PDF, txt and csv files skip transcription and open straight in the editor, to translate or pseudonymize. Scanned PDFs without text can't be read.</li>
         <li><strong>Edit and download.</strong> Fix words and speaker names in the editor, then download Word, CSV, JSON or SRT subtitles.</li>
       </ol>
       <p class="hint">Finished transcripts and your edits are kept in this browser, so they are still here next time. Your recordings are never stored. Removing a file deletes its transcript.</p>

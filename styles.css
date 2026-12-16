@@ -724,6 +724,23 @@ input[type="checkbox"] {
 .editor[open] > .editor-body {
   flex: 1 1 0;
 }
+/* An opened document: just the text, no speakers, times or player. */
+.editor.doc .editor-side,
+.editor.doc .seg-gutter,
+.editor.doc .editor-player,
+.editor.doc .lines-pick {
+  display: none;
+}
+.editor.doc .editor-body,
+.editor.doc .seg {
+  grid-template-columns: 1fr;
+}
+.editor.doc .seg {
+  margin-top: 0.9rem;
+}
+.editor.doc .seg:first-child {
+  margin-top: 0;
+}
 .editor::backdrop {
   background: var(--bg);
 }

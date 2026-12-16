@@ -48,6 +48,7 @@ runs the same way, with Meta's [NLLB-200](https://huggingface.co/facebook/nllb-2
 | 👥 **Speaker detection** | Finds who spoke when, automatically or for a fixed number of speakers |
 | ▶️ **Listen along** | Built-in player; click any timestamp to play from there, and the line being played is highlighted |
 | 🕶️ **Pseudonymizing** | Replaces names, places, organisations and contact details with placeholders like [PERSON 1], in the browser |
+| 📄 **Documents** | Opens Word, PDF (with a text layer), txt, Markdown and csv files in the editor to translate or pseudonymize them |
 | ✏️ **Editing** | Rename speakers, reassign a sentence, fix wording, split or merge lines, find & replace, one line per speaker turn or per sentence |
 | 📄 **Export** | CSV, JSON, SRT subtitles and Word (DOCX) |
 | 📦 **Batch queue** | Drop several files at once; on a graphics card the next files detect speakers while one transcribes |
@@ -64,6 +65,12 @@ The page walks you through two numbered steps.
 choose. Anything your browser can play works (MP3, WAV, M4A, MP4, WebM, ...).
 Each file then waits in a list with its length, a rough time estimate, and its own model,
 speaker count and language, starting from the values set above the list.
+Text documents (Word `.docx`, PDF, `.txt`, `.md`, `.csv`, `.tsv`) skip the
+list: they open straight away as a document, without player, speakers or
+times, so you can edit, translate or pseudonymize them and download Word or
+plain text. A PDF needs real text in it: scanned PDFs would need text
+recognition (OCR), which the app doesn't do. A csv row becomes one
+paragraph with its cells joined by ` | `.
 The model starts on *Automatic*, which picks the best one for your device.
 Leaving speakers at 0 means "detect automatically". If you know how many
 people speak, enter it: speaker labels come out much more accurate,
@@ -482,6 +489,7 @@ Built on:
   (CC-BY-NC-4.0) for translation
 - Davlan's [bert-base-multilingual-cased-ner-hrl](https://huggingface.co/Davlan/bert-base-multilingual-cased-ner-hrl)
   (AFL-3.0) for pseudonymizing
+- [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0) for reading PDFs
 - [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (MIT) for
   cross-origin isolation
 

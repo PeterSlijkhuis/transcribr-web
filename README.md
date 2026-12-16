@@ -75,7 +75,10 @@ The model starts on *Automatic*, which picks the best one for your device.
 Leaving speakers at 0 means "detect automatically". If you know how many
 people speak, enter it: speaker labels come out much more accurate,
 especially in busy conversations where automatic detection can find too
-many speakers. Press **Start transcribing** when the list is right. Your
+many speakers. **Words to expect** (optional) takes names, places and terms as they should
+be spelled; written like speech ("Eh, ja, nou...") it also makes Whisper keep
+hesitations. It works on the processor only and is never saved.
+Press **Start transcribing** when the list is right. Your
 default model is remembered in your browser; light/dark appearance and the
 processor or graphics card choice live under **⚙️ Settings** at the top right.
 
@@ -86,7 +89,8 @@ transcript** takes you to a full-page editor: the transcript as one
 document, a player for the original recording at the bottom, and the
 speakers on the side. Click a timestamp to hear that line (the line being
 played is highlighted), and press **Ctrl+Space** to play or pause, even
-while typing. Every line is editable in place, like a word processor:
+while typing (it resumes 2 seconds back). Words Whisper was unsure of have a
+wavy red underline: check those by ear first. Every line is editable in place, like a word processor:
 **Enter** splits a line, **Backspace** at its start joins it to the one
 above, **Alt+1-9** gives it to another speaker, and **Ctrl+Z** undoes any
 of it. **Lines** switches between one line per speaker turn and one line

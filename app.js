@@ -908,6 +908,7 @@ function mergeRowWithNext(job, i) {
   const b = rows[i + 1];
   a.transcribed_text = [a.transcribed_text, b.transcribed_text].filter(Boolean).join(" ");
   a.timestamp_end = b.timestamp_end;
+  if (b.unsure) a.unsure = [...(a.unsure || []), ...b.unsure];
   rows.splice(i + 1, 1);
   changed(job);
 }
@@ -1121,7 +1122,7 @@ function paintMarks(list, at, cls = "") {
     const text = current.rows[m.row].transcribed_text;
     const mark = document.createElement("mark");
     mark.textContent = text.slice(m.start, m.end);
-    mark.className = k === at ? "current" : cls;
+    mark.className = k === at ? "current" : m.cls || cls;
     marks.append(text.slice(prev && prev.row === m.row ? prev.end : 0, m.start), mark);
     prev = m;
   });
@@ -1129,6 +1130,25 @@ function paintMarks(list, at, cls = "") {
 
 function placeholderMatches(job) {
   return job.rows.flatMap((r, row) => [...r.transcribed_text.matchAll(PLACEHOLDER_RE)].map((m) => ({ row, start: m.index, end: m.index + m[0].length })));
+}
+
+// Words Whisper was unsure of (row.unsure, merge.js), for checking by ear.
+function unsureMatches(job) {
+  return job.rows.flatMap((r, row) =>
+    (r.unsure || []).flatMap((w) => [...r.transcribed_text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "gu"))].map((m) => ({ row, start: m.index, end: m.index + m[0].length, cls: "unsure" })))
+  );
+}
+
+// With find closed: placeholders and unsure words, in text order, never
+// overlapping (a placeholder wins).
+function idleMarks(job) {
+  const all = [...placeholderMatches(job).map((m) => ({ ...m, cls: "pseudo" })), ...unsureMatches(job)].sort((a, b) => a.row - b.row || a.start - b.start || (a.cls === "pseudo" ? -1 : 1));
+  let last = null;
+  return all.filter((m) => {
+    if (last && last.row === m.row && m.start < last.end) return false;
+    last = m;
+    return true;
+  });
 }
 
 function paintMatches() {
@@ -1141,7 +1161,7 @@ function paintMatches() {
 // at or after that spot becomes the current one.
 function refreshFind(from) {
   if (!current) return;
-  if (findBar.hidden) return paintMarks(placeholderMatches(current), -1, "pseudo");
+  if (findBar.hidden) return paintMarks(idleMarks(current), -1);
   matches = findMatches(current);
   if (!matches.length) matchAt = -1;
   else if (from) {
@@ -1633,6 +1653,7 @@ async function processJob(job) {
     const dtype = Object.entries(model.onnxDtype || { encoder_model: "fp32", decoder_model_merged: "q4" }).map(([part, t]) => `${part.split("_")[0]} ${t}`).join(", ");
     job.asr = onGpu ? { gpu: true, onnx: model.onnx, dtype } : { gpu: false, size: model.id, file: model.name };
     job.vad = !onGpu && Boolean(manifest.whisper.vadUrl);
+    job.prompted = !onGpu && (manifest.whisper.api || 1) >= 2 && Boolean(job.opts.prompt);
     setStatus(job, "Transcribing");
     let transcribeStart = null;
     // Preparing a model on some GPUs never finishes and never errors. If
@@ -1664,7 +1685,7 @@ async function processJob(job) {
     if (onGpu) arm();
     try {
       const result = await engine.request(
-        { type: "transcribe", samples, language, modelUrl: onGpu ? model.onnx : model.url, dtype: model.onnxDtype },
+        { type: "transcribe", samples, language, modelUrl: onGpu ? model.onnx : model.url, dtype: model.onnxDtype, prompt: job.opts.prompt },
         // Keep a copy while on the GPU, in case it fails and the CPU retries.
         onGpu ? [] : [samples.buffer],
         onProgress
@@ -1710,10 +1731,15 @@ async function processJob(job) {
 
     // Whisper loops on music and noise ("check the engine, check the
     // engine, ..."); keep one copy of the phrase.
-    const segments = tr.segments.map((seg) => ({ ...seg, text: collapseRepeats(seg.text) }));
+    // A collapsed segment's words no longer match its text: drop them, so
+    // the merge estimates its word times instead.
+    const segments = tr.segments.map((seg) => {
+      const text = collapseRepeats(seg.text);
+      return text === seg.text ? seg : { t0: seg.t0, t1: seg.t1, text };
+    });
     job.rows = assignSpeakers(segments, dsegs);
     job.language = language !== "auto" ? language : tr.language;
-    job.method = { asr: job.asr, vad: job.vad, language: language || "auto", speakers: numSpeakers };
+    job.method = { asr: job.asr, vad: job.vad, prompted: job.prompted, words: Boolean(tr.segments.some((s) => s.words)), language: language || "auto", speakers: numSpeakers };
     job.tookSec = (performance.now() - jobStart) / 1000;
     finishJob(job);
   } finally {
@@ -1935,6 +1961,7 @@ startButton.addEventListener("click", () => {
       language: li.querySelector(".staged-language").value || "auto",
       model: li.querySelector(".staged-model").value,
       longOk: li.querySelector(".staged-long") !== null, // warned in the list, so don't stop the queue to ask again
+      prompt: document.getElementById("prompt").value.trim(),
     });
     li.remove();
   }

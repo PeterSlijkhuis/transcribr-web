@@ -232,6 +232,8 @@ export function apaMethod(job, name = (c) => c, url = "") {
         cite.add("silero");
         s.push("Silent stretches were skipped with Silero VAD (Silero Team, 2024) before transcription.");
       }
+      if (m.prompted) s.push("A prompt listing expected names and terms was given to the model to guide spelling.");
+      if (m.words) s.push("Word-level timestamps were used to split the text between speakers, and words recognized with low confidence were highlighted for checking.");
     } else if (job.model) s.push(`Speech was transcribed with Whisper (${job.model}).`);
     if (m.language) s.push(m.language === "auto" ? `The language was detected automatically${job.language && job.language !== "auto" ? ` as ${name(job.language)}` : ""}.` : `The language was set to ${name(m.language)}.`);
     if (m.speakers === 1) s.push("The recording was treated as one speaker; no speaker detection was run.");

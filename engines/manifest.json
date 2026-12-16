@@ -2,9 +2,10 @@
   "version": "engines-v2",
   "modelsVersion": "2026-11-23",
   "whisper": {
-    "libJsUrl": "https://huggingface.co/Warlordys/transcribr-web/resolve/main/sherpa-v2.0.4/whisper-libmain.js",
-    "wasmUrl": "https://huggingface.co/Warlordys/transcribr-web/resolve/main/sherpa-v2.0.4/whisper-libmain.wasm",
+    "libJsUrl": "https://huggingface.co/Warlordys/transcribr-web/resolve/main/engines-v4/whisper-libmain.js",
+    "wasmUrl": "https://huggingface.co/Warlordys/transcribr-web/resolve/main/engines-v4/whisper-libmain.wasm",
     "vadUrl": "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin",
+    "api": 2,
     "models": [
       {
         "id": "tiny",

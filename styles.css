@@ -1084,6 +1084,11 @@ input[type="checkbox"] {
   background: rgba(250, 204, 21, 0.4);
   border-radius: 2px;
 }
+.seg-marks mark.unsure {
+  background: none;
+  text-decoration: underline wavy rgba(239, 68, 68, 0.75);
+  text-underline-offset: 3px;
+}
 .seg-marks mark.pseudo {
   background: rgba(56, 189, 248, 0.3);
 }
@@ -1280,3 +1285,12 @@ input[type="checkbox"] {
 }
 .staged-field input { width: 4rem; }
 .staged-field select { max-width: 11rem; }
+
+.field-wide {
+  grid-column: 1 / -1;
+}
+.field-wide textarea {
+  width: 100%;
+  font: inherit;
+  resize: vertical;
+}

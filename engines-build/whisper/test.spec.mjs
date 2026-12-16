@@ -64,7 +64,7 @@ try {
   await page.waitForFunction(
     (words) => {
       const text = document.getElementById("log").textContent.toLowerCase();
-      return text.includes("full_default returned") && words.every((w) => text.includes(w.toLowerCase()));
+      return text.includes("full_default returned") && text.includes("[done]") && words.every((w) => text.includes(w.toLowerCase()));
     },
     expected,
     { timeout: 120_000 }
@@ -73,7 +73,9 @@ try {
   for (const word of expected) {
     assert.ok(log.toLowerCase().includes(word.toLowerCase()), `missing expected word: ${word}`);
   }
-  console.log("PASS: all expected words found");
+  // Words with times and probabilities, as engines/whisper-worker.js reads them.
+  assert.match(log, /^\[tok\]\t\d+\t\d+\t\d+\t[01]\.\d{4}\t/m, "no word lines");
+  console.log("PASS: all expected words found, with word timestamps");
   await browser.close();
 } finally {
   server.close();

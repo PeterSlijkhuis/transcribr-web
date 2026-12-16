@@ -120,3 +120,20 @@ test("regroupSentences breaks an unpunctuated run at a segment end after 30 s", 
   assert.equal(rows.length, 2);
   assert.equal(rows[1].t0, 35);
 });
+
+test("with word times, a speaker change cuts at the real word and flags unsure words", async () => {
+  const { assignSpeakers } = await import("../merge.js");
+  // Speaker B starts at 1.0 s, between "Ja." and "Dit".
+  const words = [
+    { text: "Ja.", t0: 0, t1: 0.9, p: 0.9 },
+    { text: "Dit", t0: 1.1, t1: 1.3, p: 0.9 },
+    { text: "is", t0: 1.3, t1: 1.4, p: 0.9 },
+    { text: "een", t0: 1.4, t1: 1.6, p: 0.9 },
+    { text: "Twentse", t0: 1.6, t1: 1.8, p: 0.1 },
+    { text: "zin.", t0: 1.8, t1: 2, p: 0.9 },
+  ];
+  const rows = assignSpeakers([{ t0: 0, t1: 2, text: words.map((w) => w.text).join(" "), words }], [{ s: 0, e: 0.95, spk: 0 }, { s: 1.05, e: 2, spk: 1 }]);
+  assert.deepEqual(rows.map((r) => [r.speaker_id, r.transcribed_text]), [["Speaker 1", "Ja."], ["Speaker 2", "Dit is een Twentse zin."]]);
+  assert.deepEqual(rows[1].unsure, ["Twentse"]);
+  assert.equal(rows[0].unsure, undefined);
+});

@@ -72,10 +72,16 @@ plain text. A PDF needs real text in it: scanned PDFs would need text
 recognition (OCR), which the app doesn't do. A csv row becomes one
 paragraph with its cells joined by ` | `.
 The model starts on *Automatic*, which picks the best one for your device.
-Leaving speakers at 0 means "detect automatically". If you know how many
-people speak, enter it: speaker labels come out much more accurate,
-especially in busy conversations where automatic detection can find too
-many speakers. **Words to expect** (optional) takes names, places and terms as they should
+
+> **Set the language and the number of speakers.** Transcribr works best
+> when you tell it both. "Detect automatically" is a fallback: language
+> detection listens to the first seconds and can guess wrong (accents,
+> code-switching, a quiet start), and only a set language lets *Automatic*
+> choose Parakeet, the most accurate model for 25 European languages.
+> Speaker detection with the count at 0 often finds too many speakers in
+> busy conversations, or merges similar voices. Each file's row reminds you
+> when either is still on detect.
+ **Words to expect** (optional) takes names, places and terms as they should
 be spelled; written like speech ("Eh, ja, nou...") it also makes Whisper keep
 hesitations. It works with Whisper on the processor only (not with Parakeet) and is never saved.
 Press **Start transcribing** when the list is right. Your

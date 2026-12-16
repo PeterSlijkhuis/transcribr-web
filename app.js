@@ -378,6 +378,8 @@ function updateEstimate(li) {
   const model = selectedModel(li.querySelector(".staged-model").value, li.querySelector(".staged-language").value);
   const onGpu = useGpu(model);
   const solo = li.querySelector(".staged-speakers").value === "1"; // no speaker detection
+  const unset = [!li.querySelector(".staged-language").value && "the language", li.querySelector(".staged-speakers").value === "0" && "the number of speakers"].filter(Boolean);
+  li.querySelector(".staged-advice").textContent = unset.length ? `Set ${unset.join(" and ")} for a better transcript.` : "";
   li.querySelector(".staged-estimate").textContent =
     `Takes ${estimate(li.durationSec, speed(`${model.id}:${onGpu ? "gpu" : "cpu"}`), solo ? Infinity : speed("diar"))} with ${model.label.split(" (")[0]} on the ${onGpu ? "graphics card" : "processor"}`;
 }
@@ -1909,7 +1911,7 @@ function stageFile(file) {
   const li = document.createElement("li");
   li.className = "staged";
   li.innerHTML = `
-    <div class="staged-name"><strong></strong><span class="hint"></span><span class="hint staged-estimate"></span></div>
+    <div class="staged-name"><strong></strong><span class="hint"></span><span class="hint staged-estimate"></span><span class="hint staged-advice"></span></div>
     <label class="staged-field">Model </label>
     <label class="staged-field">Speakers <input type="number" class="staged-speakers" min="0" max="20" /></label>
     <label class="staged-field">Language </label>

@@ -63,6 +63,7 @@
         <span class="dropzone-icon" aria-hidden="true">&#8593;</span>
         <span class="dropzone-text"><strong>Drop audio or video files here</strong><br />or click to choose files. Text documents (Word, PDF, txt, csv) open straight in the editor to translate or pseudonymize.</span>
       </label>
+      <p class="advice"><strong>For the best transcript, set the language and the number of speakers.</strong> "Detect automatically" is a fallback: detection can pick the wrong language or find too many or too few speakers, and Parakeet, the most accurate model for European languages, is only chosen when the language is set.</p>
       <div id="options" class="options">
         <div class="field">
           <label for="model">Model</label>
@@ -72,12 +73,12 @@
         <div class="field">
           <label for="num-speakers">Speakers</label>
           <input type="number" id="num-speakers" min="0" max="20" value="0" />
-          <p class="hint">0 = detect automatically. Know how many people speak? Enter it for much more accurate speakers. 1 skips speaker detection, which is faster.</p>
+          <p class="hint"><strong>Enter the number of people who speak.</strong> 0 = detect automatically, which often finds too many or too few. 1 skips speaker detection, which is faster.</p>
         </div>
         <div class="field">
           <label for="language">Language</label>
           <select id="language"><option value="">Detect automatically</option></select>
-          <p class="hint">Pick one if detection guesses wrong</p>
+          <p class="hint"><strong>Set the spoken language.</strong> Detecting it can guess wrong, especially in the first seconds or with accents, and keeps Automatic on Whisper.</p>
         </div>
         <div class="field field-wide">
           <label for="prompt">Words to expect <small>(optional)</small></label>

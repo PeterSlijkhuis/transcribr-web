@@ -83,12 +83,15 @@
           <select id="language"><option value="">Detect automatically</option></select>
           <p class="hint"><strong>Set the spoken language.</strong> Detecting it can guess wrong, especially in the first seconds or with accents, and keeps Automatic on Whisper.</p>
         </div>
-        <div class="field field-wide">
-          <label for="prompt">Words to expect <small>(optional)</small></label>
+      </div>
+      <details class="prompt-box">
+        <summary>Words to expect <small>(optional, Whisper only)</small></summary>
+        <div class="field">
+          <label for="prompt" class="visually-hidden">Words to expect</label>
           <textarea id="prompt" rows="2" placeholder="Names, places and terms as they should be spelled, e.g. Enschede, BMS Lab, ADHD. Write it like the speech: &quot;Eh, ja, nou...&quot; keeps hesitations."></textarea>
           <p class="hint">Guides the spelling of names and jargon, and the style. Used by Whisper on the processor; the graphics card and Parakeet ignore it. Kept only in this tab, not saved.</p>
         </div>
-      </div>
+      </details>
       <details class="model-guide">
         <summary>Which model should I pick?</summary>
         <table>

@@ -66,8 +66,9 @@ const translateTo = document.getElementById("translate-to");
   }
   translateTo.value = NLLB_CODES[savedSetting("translate-to")] ? savedSetting("translate-to") : "en";
   // Remembered per browser, like the model: most people transcribe one language.
+  // English until the visitor picks another (or Detect, saved as "").
   const saved = savedSetting("language");
-  if (saved && LANGUAGES.includes(saved)) languageInput.value = saved;
+  languageInput.value = saved === "" || LANGUAGES.includes(saved) ? saved : "en";
   languageInput.addEventListener("change", () => {
     try { localStorage.setItem("language", languageInput.value); } catch (e) {}
   });

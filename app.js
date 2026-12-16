@@ -37,7 +37,6 @@ const engineSelect = document.getElementById("engine");
 const engineHint = document.getElementById("engine-hint");
 const gpuPrefSelect = document.getElementById("gpu-pref");
 const gpuPrefHint = document.getElementById("gpu-pref-hint");
-const translateInput = document.getElementById("translate");
 const translateFrom = document.getElementById("translate-from");
 const translateTo = document.getElementById("translate-to");
 
@@ -59,14 +58,10 @@ const translateTo = document.getElementById("translate-to");
   sorted.forEach(([code, name]) => languageInput.add(new Option(name, code)));
   // The editor's Translate pickers: the same names, minus the few the
   // translation model doesn't know.
-  for (const select of [translateFrom, translateTo, translateInput]) {
+  for (const select of [translateFrom, translateTo]) {
     sorted.filter(([code]) => NLLB_CODES[code]).forEach(([code, name]) => select.add(new Option(name, code)));
   }
   translateTo.value = NLLB_CODES[savedSetting("translate-to")] ? savedSetting("translate-to") : "en";
-  if (NLLB_CODES[savedSetting("translate")]) translateInput.value = savedSetting("translate");
-  translateInput.addEventListener("change", () => {
-    try { localStorage.setItem("translate", translateInput.value); } catch (e) {}
-  });
   // Remembered per browser, like the model: most people transcribe one language.
   const saved = savedSetting("language");
   if (saved && LANGUAGES.includes(saved)) languageInput.value = saved;
@@ -584,8 +579,7 @@ function updateDoneStatus(job) {
   if (job.status !== "done") return;
   const n = speakerCount(job.rows);
   const took = job.tookSec ? `, took ${fmtClock(job.tookSec)}` : "";
-  const failed = job.translateError ? `. Not translated: ${job.translateError}` : "";
-  setStatus(job, job.rows.length ? `Done: ${n} speaker${n === 1 ? "" : "s"}, ${fmtClock(job.durationSec)} long${took}${failed}` : "Done: no speech found");
+  setStatus(job, job.rows.length ? `Done: ${n} speaker${n === 1 ? "" : "s"}, ${fmtClock(job.durationSec)} long${took}` : "Done: no speech found");
 }
 
 // ---- Downloads -------------------------------------------------------------
@@ -1195,8 +1189,10 @@ document.getElementById("replace-all").addEventListener("click", () => {
 // Any-to-any translation of the open transcript, in the browser
 // (engines/translate-worker.js). It rewrites the lines in place, so the
 // editor and every download show the translation; Undo brings the original
-// back. Whisper's own "Translate to English" only goes one way, which is why
-// this is a separate model.
+// back. Translating again starts from the original, not from the previous
+// translation, so errors don't pile up. It only runs here, after the text has
+// been corrected: Whisper's own "Translate to English" only goes one way, and
+// mistakes in the transcript would carry into the translation.
 
 const translator = new Engine("engines/translate-worker.js", "translation engine", "module");
 const translateBar = document.getElementById("translate-bar");
@@ -1251,10 +1247,12 @@ function showTranslate(show) {
   translateBar.hidden = !show;
   translateToggle.setAttribute("aria-expanded", String(show));
   if (!show || translating) return;
-  // Start from the transcript's current language, when it's known.
-  const lang = current.translatedTo || current.language;
+  // Start from the original's language, when it's known.
+  const lang = current.translatedTo ? current.original?.language : current.language;
   if (NLLB_CODES[lang]) translateFrom.value = lang;
-  translateStatus.textContent = "";
+  translateStatus.textContent = current.translatedTo
+    ? `Now in ${languageName(current.translatedTo)}. Translating again starts from the original${current.original?.language ? ` (${languageName(current.original.language)})` : ""}.`
+    : "";
   translateFrom.focus();
 }
 translateToggle.addEventListener("click", () => showTranslate(translateBar.hidden));
@@ -1288,8 +1286,10 @@ translateRun.addEventListener("click", async () => {
     translateStatus.textContent = "Pick two different languages.";
     return;
   }
-  // Lines are matched back by object, so edits made meanwhile don't shift them.
-  const rows = job.rows.slice();
+  // A translated transcript is translated again from its original. Lines are
+  // matched back by object, so edits made meanwhile don't shift them.
+  const again = Boolean(job.translatedTo && job.original);
+  const rows = again ? structuredClone(job.original.rows) : job.rows.slice();
   translating = job;
   translateRun.disabled = true;
   translateStatus.textContent = "Starting the translation model\u2026";
@@ -1304,6 +1304,7 @@ translateRun.addEventListener("click", async () => {
     keepOriginal(job);
     checkpoint(job);
     rows.forEach((r, i) => (r.transcribed_text = texts[i]));
+    if (again) job.rows = rows;
     job.translatedTo = tgt;
     if (current === job) changed(job);
     else saveJob(job, 0);
@@ -1509,27 +1510,6 @@ async function processJob(job) {
     const segments = tr.segments.map((seg) => ({ ...seg, text: collapseRepeats(seg.text) }));
     job.rows = assignSpeakers(segments, dsegs);
     job.language = language !== "auto" ? language : tr.language;
-    // Transcribe in the spoken language, then translate the text: much
-    // better than Whisper's own translate, and not only into English.
-    // Undo in the editor brings back the original.
-    const target = job.opts.translateTo;
-    if (target && target !== job.language && job.rows.length) {
-      const status = translationStatus();
-      setStatus(job, "Waiting for the translation model");
-      // A failed translation keeps the transcript rather than failing the file.
-      try {
-        const texts = await translateTexts(job.rows.map((r) => r.transcribed_text), job.language, target, (p) =>
-          setStatus(job, ...status(p))
-        );
-        keepOriginal(job);
-        checkpoint(job);
-        job.rows.forEach((r, i) => (r.transcribed_text = texts[i]));
-        job.translatedTo = target;
-      } catch (err) {
-        console.error("translation failed:", err);
-        job.translateError = String((err && err.message) || err);
-      }
-    }
     job.tookSec = (performance.now() - jobStart) / 1000;
     finishJob(job);
   } finally {
@@ -1646,8 +1626,8 @@ function setCollapsed(el, collapsed) {
   el.toggleAttribute("inert", collapsed);
 }
 
-// Added files wait in step 1, each with its own speakers, language and
-// translate choice (starting from the values above the list), until Start.
+// Added files wait in step 1, each with its own model, speakers and
+// language (starting from the values above the list), until Start.
 const stagedBox = document.getElementById("staged");
 const stagedList = document.getElementById("staged-list");
 const startButton = document.getElementById("start");
@@ -1666,7 +1646,6 @@ function stageFile(file) {
     <label class="staged-field">Model </label>
     <label class="staged-field">Speakers <input type="number" class="staged-speakers" min="0" max="20" /></label>
     <label class="staged-field">Language </label>
-    <label class="staged-field">Translate to </label>
     <button type="button" class="btn btn-sm btn-ghost">Remove</button>
   `;
   li.querySelector("strong").textContent = file.name;
@@ -1706,11 +1685,6 @@ function stageFile(file) {
   model.value = modelSelect.value;
   model.onchange = () => updateEstimate(li);
   li.querySelectorAll(".staged-field")[0].appendChild(model);
-  const translateTo = translateInput.cloneNode(true);
-  translateTo.removeAttribute("id");
-  translateTo.className = "staged-translate";
-  translateTo.value = translateInput.value;
-  li.querySelectorAll(".staged-field")[3].appendChild(translateTo);
   li.querySelector("button").setAttribute("aria-label", `Remove ${file.name}`);
   li.querySelector("button").onclick = () => {
     li.remove();
@@ -1725,7 +1699,6 @@ startButton.addEventListener("click", () => {
     addJob(li.file, {
       numSpeakers: Math.min(20, Math.max(0, parseInt(li.querySelector(".staged-speakers").value, 10) || 0)),
       language: li.querySelector(".staged-language").value || "auto",
-      translateTo: li.querySelector(".staged-translate").value,
       model: li.querySelector(".staged-model").value,
       longOk: li.querySelector(".staged-long") !== null, // warned in the list, so don't stop the queue to ask again
     });
@@ -1740,7 +1713,6 @@ for (const [input, cls, prop] of [
   [modelSelect, "staged-model", "value"],
   [numSpeakersInput, "staged-speakers", "value"],
   [languageInput, "staged-language", "value"],
-  [translateInput, "staged-translate", "value"],
 ]) {
   input.addEventListener("input", () => {
     for (const li of stagedList.children) {

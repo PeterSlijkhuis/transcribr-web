@@ -79,11 +79,6 @@
           <select id="language"><option value="">Detect automatically</option></select>
           <p class="hint">Pick one if detection guesses wrong</p>
         </div>
-        <div class="field">
-          <label for="translate">Translate to</label>
-          <select id="translate"><option value="">Don't translate</option></select>
-          <p class="hint">Transcribes in the spoken language first, then translates the text</p>
-        </div>
       </div>
       <details class="model-guide">
         <summary>Which model should I pick?</summary>
@@ -265,7 +260,7 @@
         <li><strong>Download once.</strong> The first time, the page downloads the speech engines and the model you pick from Hugging Face. The browser keeps them, so later visits start right away.</li>
         <li><strong>Transcribe.</strong> Your file is decoded on your own computer and Whisper turns the speech into text, on the processor or, where the browser supports it, the graphics card.</li>
         <li><strong>Find the speakers.</strong> A second model (sherpa-onnx) works out who spoke when, and each sentence is given to the speaker talking at that moment.</li>
-        <li><strong>Translate, if you ask.</strong> The finished text can be translated between 97 languages with Meta's NLLB-200 model, also in the browser.</li>
+        <li><strong>Translate, if you ask.</strong> Once you've corrected it in the editor, the text can be translated between 97 languages with Meta's NLLB-200 model, also in the browser.</li>
         <li><strong>Edit and download.</strong> Fix words and speaker names in the editor, then download Word, CSV, JSON or SRT subtitles.</li>
       </ol>
       <p class="hint">Finished transcripts and your edits are kept in this browser, so they are still here next time. Your recordings are never stored. Removing a file deletes its transcript.</p>

@@ -43,7 +43,7 @@ runs the same way, with Meta's [NLLB-200](https://huggingface.co/facebook/nllb-2
 | | |
 | --- | --- |
 | 🎙️ **Transcription** | Whisper in three sizes, in about 100 languages |
-| 🌐 **Translation** | From and to any of 97 languages with NLLB-200, after transcription, in the browser |
+| 🌐 **Translation** | From and to any of 97 languages with NLLB-200, in the editor once the transcript is corrected, in the browser |
 | 🖥️ **Graphics card** | Runs Whisper and the translation on WebGPU when your device has a usable GPU, several times faster |
 | 👥 **Speaker detection** | Finds who spoke when, automatically or for a fixed number of speakers |
 | ▶️ **Listen along** | Built-in player; click any timestamp to play from there, and the line being played is highlighted |
@@ -62,7 +62,7 @@ The page walks you through two numbered steps.
 **1. Add your files.** Drag audio or video onto the drop zone, or click to
 choose. Anything your browser can play works (MP3, WAV, M4A, MP4, WebM, ...).
 Each file then waits in a list with its length, a rough time estimate, and its own model,
-speaker count, language and translation language, starting from the values set above the list.
+speaker count and language, starting from the values set above the list.
 The model starts on *Automatic*, which picks the best one for your device.
 Leaving speakers at 0 means "detect automatically". If you know how many
 people speak, enter it: speaker labels come out much more accurate,
@@ -71,7 +71,7 @@ many speakers. Press **Start transcribing** when the list is right. Your
 default model is remembered in your browser; light/dark appearance and the
 processor or graphics card choice live under **⚙️ Settings** at the top right.
 
-<img src="docs/images/start.png" alt="The start of the page: the Settings button, and the file options step with speakers, language and a translate toggle" width="640" />
+<img src="docs/images/start.png" alt="The start of the page: the Settings button, and the file options step with speakers and language" width="640" />
 
 **2. Review and download.** Each file shows live progress, then **Open
 transcript** takes you to a full-page editor: the transcript as one
@@ -83,8 +83,9 @@ while typing. Every line is editable in place, like a word processor:
 above, **Alt+1-9** gives it to another speaker, and **Ctrl+Z** undoes any
 of it. **Lines** switches between one line per speaker turn and one line
 per sentence (each with its own speaker and time; the Word download follows
-it). **Translate** turns the transcript into another language and **Undo**
-brings the original back. Rename "Speaker 1" to "Interviewer" in the side panel, fix a
+it). **Translate** turns the corrected transcript into another language,
+**Undo** brings the original back, and translating again into a third
+language starts from the original, not from the earlier translation. Rename "Speaker 1" to "Interviewer" in the side panel, fix a
 misheard name with **Find** (Ctrl+F): every match is highlighted, **Enter**
 and **Shift+Enter** (or the arrows) step through them, and **Replace** or
 **Replace all** fixes them. Then
@@ -199,8 +200,9 @@ roughly 320 MB in total. After that it is cached.
 
 Translation uses Meta's
 [NLLB-200 distilled 600M](https://huggingface.co/Xenova/nllb-200-distilled-600M)
-through Transformers.js, only when you ask for a translation. The app
-transcribes in the spoken language first, then translates the text, which is
+through Transformers.js, only when you press **Translate** in the editor.
+You correct the transcript in the spoken language first, then translate the
+text, which is
 far better than Whisper's own translate mode and works between any two of 97
 languages, not only into English. It follows the **Run on** setting: on a
 graphics card with fp16 support it's about 1.25 GB (`q4f16`), on the
@@ -322,15 +324,16 @@ anything you need to keep.
 Everything Whisper supports (about 100 languages). Leave the language on
 *Detect automatically*, or pick one if detection guesses wrong.
 
-To translate, set **Translate to** before you start. The app always
-transcribes in the spoken language first, then translates the text with
+To translate, open the transcript, correct it, and press **Translate** in the
+editor. Translating the corrected text avoids carrying Whisper's mistakes
+into the translation. It uses
 Meta's NLLB-200 model, which is far better than Whisper's own built-in
 translation and isn't limited to English. It runs where Whisper runs, per
 the graphics card setting: on a graphics card it's a one-time download of
 about 1.25 GB, on the processor about 900 MB. Either way it runs in the
-browser, so the text never leaves your computer. In the transcript, **Undo** brings back the
-original, and **Translate** turns it into another language, from and to
-whichever languages you pick. Latin, Breton and Hawaiian can be transcribed
+browser, so the text never leaves your computer. **Undo** brings back the
+original, and translating again into another language starts from the
+original. Latin, Breton and Hawaiian can be transcribed
 but not translated.
 </details>
 

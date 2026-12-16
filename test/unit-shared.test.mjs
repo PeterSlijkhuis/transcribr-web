@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fmtClock, toTurns, speakerCount, renameSpeakers, timeLeft, estimate, NLLB_CODES } from "../shared.js";
+import { fmtClock, toTurns, speakerCount, renameSpeakers, timeLeft, estimate, NLLB_CODES, collapseRepeats } from "../shared.js";
 
 test("fmtClock formats mm:ss", () => {
   assert.equal(fmtClock(65), "01:05");
@@ -56,4 +56,13 @@ test("NLLB_CODES maps each Whisper language to its own NLLB code", () => {
   assert.ok(codes.every((c) => /^[a-z]{3}_[A-Z][a-z]{3}$/.test(c)));
   assert.equal(new Set(codes).size, codes.length);
   assert.equal(NLLB_CODES.nl, "nld_Latn");
+});
+
+test("collapseRepeats keeps one copy of a looping phrase and leaves normal text alone", () => {
+  assert.equal(collapseRepeats("Repair, check the engine, check the engine, check the engine, the end."), "Repair, check the engine, the end.");
+  assert.equal(collapseRepeats("I'm really, really, really, really, really,"), "I'm really,");
+  assert.equal(collapseRepeats("It's very, very strict."), "It's very, very strict.");
+  assert.equal(collapseRepeats("Ixo. Ixo. Ixo. Ixo"), "Ixo");
+  assert.equal(collapseRepeats("Hallo wereld."), "Hallo wereld.");
+  assert.equal(collapseRepeats("How are you, how are you, how are you?"), "How are you?");
 });

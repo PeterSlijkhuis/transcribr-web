@@ -6,7 +6,7 @@
 // diarize in the sherpa worker while transcribing in the whisper worker,
 // merge here.
 import { assignSpeakers } from "./merge.js";
-import { speakerCount, fmtClock, renameSpeakers, timeLeft, estimate, NLLB_CODES } from "./shared.js";
+import { speakerCount, fmtClock, renameSpeakers, timeLeft, estimate, NLLB_CODES, collapseRepeats } from "./shared.js";
 import { downloadCsv } from "./export/csv.js";
 import { putTranscript, deleteTranscript, allTranscripts, transcriptRecord } from "./saved.js";
 import { downloadJson } from "./export/json.js";
@@ -599,6 +599,7 @@ function exportMenu(job, summaryClass) {
     <summary class="${summaryClass}">Download</summary>
     <div class="menu-list">
       <button type="button" class="export-docx">Word document <small>.docx</small></button>
+      <button type="button" class="export-original" hidden>Word document <small>.docx</small></button>
       <button type="button" class="export-srt">Subtitles <small>.srt</small></button>
       <button type="button" class="export-csv">Spreadsheet <small>.csv</small></button>
       <button type="button" class="export-json">Data <small>.json</small></button>
@@ -607,11 +608,21 @@ function exportMenu(job, summaryClass) {
   const baseName = job.name.replace(/\.[^.]+$/, "");
   const rows = () => renameSpeakers(job.rows, job.names);
   const actions = {
-    docx: () => downloadDocx(baseName, rows(), `${baseName}_transcript.docx`, editorLayout.value === "lines"),
+    docx: () => downloadDocx(baseName, rows(), `${baseName}_transcript${job.translatedTo ? "_" + job.translatedTo : ""}.docx`, editorLayout.value === "lines"),
+    original: () => downloadDocx(baseName, renameSpeakers(job.original.rows, job.names), `${baseName}_transcript_${job.original.language || "original"}.docx`, editorLayout.value === "lines"),
     srt: () => downloadSrt(rows(), `${baseName}_transcript.srt`),
     csv: () => downloadCsv(rows(), `${baseName}_transcript.csv`),
     json: () => downloadJson(job.name, job.durationSec, rows(), { model: job.model, translatedTo: job.translatedTo }, `${baseName}_transcript.json`),
   };
+  // A translated transcript offers the original-language Word document too.
+  // Checked on opening, as translating in the editor happens after the menu
+  // is made.
+  menu.addEventListener("toggle", () => {
+    const both = Boolean(job.translatedTo && job.original);
+    menu.querySelector(".export-original").hidden = !both;
+    menu.querySelector(".export-docx").firstChild.textContent = both ? `Word document, ${languageName(job.translatedTo)} ` : "Word document ";
+    if (both) menu.querySelector(".export-original").firstChild.textContent = `Word document, ${job.original.language ? languageName(job.original.language) : "original language"} `;
+  });
   for (const [kind, run] of Object.entries(actions)) {
     menu.querySelector(`.export-${kind}`).addEventListener("click", () => {
       menu.open = false;
@@ -1197,6 +1208,18 @@ let translating = null; // the job being translated in the editor
 let translatorTurn = Promise.resolve();
 let translatorGpuFailed = false;
 
+// The name the language pickers show for a code, e.g. "Dutch".
+function languageName(code) {
+  return languageInput.querySelector(`option[value="${code}"]`)?.textContent || code;
+}
+
+// Keeps the transcript as it is before its first translation, for the
+// original-language Word download. After Undo back to the original
+// (translatedTo cleared), the next translation takes a fresh copy.
+function keepOriginal(job) {
+  if (!job.translatedTo) job.original = { language: job.language, rows: structuredClone(job.rows) };
+}
+
 // One translation at a time: the worker answers one request at once, and
 // files finishing in parallel or the editor may all ask. src may be unknown
 // (auto-detect on the graphics card); the model then reads it as English
@@ -1278,6 +1301,7 @@ translateRun.addEventListener("click", async () => {
       translateProgress.hidden = fraction === undefined;
       if (fraction !== undefined) translateProgress.value = fraction;
     });
+    keepOriginal(job);
     checkpoint(job);
     rows.forEach((r, i) => (r.transcribed_text = texts[i]));
     job.translatedTo = tgt;
@@ -1480,7 +1504,10 @@ async function processJob(job) {
     const diar = await diarizing;
     const dsegs = diar.segments.map((s) => ({ s: s.start, e: s.end, spk: s.speaker }));
 
-    job.rows = assignSpeakers(tr.segments, dsegs);
+    // Whisper loops on music and noise ("check the engine, check the
+    // engine, ..."); keep one copy of the phrase.
+    const segments = tr.segments.map((seg) => ({ ...seg, text: collapseRepeats(seg.text) }));
+    job.rows = assignSpeakers(segments, dsegs);
     job.language = language !== "auto" ? language : tr.language;
     // Transcribe in the spoken language, then translate the text: much
     // better than Whisper's own translate, and not only into English.
@@ -1494,6 +1521,7 @@ async function processJob(job) {
         const texts = await translateTexts(job.rows.map((r) => r.transcribed_text), job.language, target, (p) =>
           setStatus(job, ...status(p))
         );
+        keepOriginal(job);
         checkpoint(job);
         job.rows.forEach((r, i) => (r.transcribed_text = texts[i]));
         job.translatedTo = target;

@@ -12,6 +12,7 @@
 //   in  {type:"translate", texts, src, tgt}    -> progress {done, total}*, {type:"result", texts}
 // src/tgt are NLLB codes (shared.js NLLB_CODES).
 import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js";
+import { collapseRepeats } from "../shared.js";
 
 const MODEL = "Xenova/nllb-200-distilled-600M";
 // One line per call. Transformers.js 3.8.1 doesn't stop a finished line
@@ -63,11 +64,20 @@ async function translate(texts, src, tgt) {
   // Blank lines stay blank; the model would invent text for them.
   const todo = texts.map((t, i) => [t.trim(), i]).filter(([t]) => t);
   self.postMessage({ type: "progress", done: 0, total: todo.length });
-  for (const [n, [text, i]] of todo.entries()) {
-    // A cap on the length, so a line that loops stops near its own size
-    // (about 4 characters per token, with room for a longer language).
-    const [r] = await translator(text, { src_lang: src, tgt_lang: tgt, max_new_tokens: Math.ceil(text.length / 2) + 16 });
-    out[i] = r.translation_text;
+  // NLLB was trained on single sentences and drops parts of longer input,
+  // so a line is translated a sentence at a time.
+  const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
+  for (const [n, [line, i]] of todo.entries()) {
+    const parts = [];
+    for (const { segment } of sentences.segment(collapseRepeats(line))) {
+      const text = segment.trim();
+      if (!text) continue;
+      // A cap on the length, so a sentence that loops stops near its own
+      // size (about 4 characters per token, with room for a longer language).
+      const [r] = await translator(text, { src_lang: src, tgt_lang: tgt, max_new_tokens: Math.ceil(text.length / 2) + 16 });
+      parts.push(collapseRepeats(r.translation_text));
+    }
+    out[i] = parts.join(" ");
     self.postMessage({ type: "progress", done: n + 1, total: todo.length });
   }
   // fp16 maths on some cards overflows and the model returns nothing, with

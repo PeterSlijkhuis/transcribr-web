@@ -1,6 +1,7 @@
 /* styles.css -- design tokens and look follow StatLab
-   (github.com/PeterSlijkhuis/StatLab, src/App.css): indigo-to-sky gradient,
-   pill buttons, soft cards. Tune the look here, in the tokens. */
+   (github.com/PeterSlijkhuis/StatLab, src/App.css): one indigo accent,
+   pill controls, soft cards. No gradients and no glows: a solid accent keeps
+   the page from looking generated. Tune the look here, in the tokens. */
 :root {
   color-scheme: light;
   --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -20,7 +21,7 @@
   --brand-ink: #3730a3;
   --brand-line: #c7d2fe;
   --on-brand: #fff;
-  --gradient: linear-gradient(135deg, #6366f1 0%, #2563eb 55%, #0ea5e9 100%);
+  --brand-hover: #4338ca;
 
   --success: #16a34a;
   --success-line: #86efac;
@@ -64,6 +65,7 @@
   --brand-ink: #c7d2fe;
   --brand-line: #3e4787;
   --on-brand: #0b1120;
+  --brand-hover: #a5acfa;
 
   --success-line: #1f6b3d;
   --warn-ink: #fcd34d;
@@ -273,7 +275,7 @@ p, li, dd {
   margin-top: 0.6rem;
 }
 
-/* Progress bars as StatLab's slim gradient meters. */
+/* Progress bars: slim meters in the solid accent. */
 progress {
   appearance: none;
   height: 6px;
@@ -287,12 +289,12 @@ progress::-webkit-progress-bar {
   border-radius: 999px;
 }
 progress::-webkit-progress-value {
-  background: var(--gradient);
+  background: var(--brand);
   border-radius: 999px;
   transition: width 0.2s ease;
 }
 progress::-moz-progress-bar {
-  background: var(--gradient);
+  background: var(--brand);
   border-radius: 999px;
 }
 
@@ -645,15 +647,15 @@ input[type="checkbox"] {
   padding: 0.5rem 1.1rem;
   border-radius: 999px;
   border: 1px solid transparent;
-  background: var(--gradient);
-  color: #fff;
-  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.3);
+  background: var(--brand);
+  color: var(--on-brand);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
   transition: transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease), background var(--fast), border-color var(--fast);
 }
 .btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 10px 24px rgba(79, 70, 229, 0.4);
+  background: var(--brand-hover);
+  box-shadow: var(--shadow);
 }
 .btn:active {
   transform: translateY(0) scale(0.98);
@@ -661,7 +663,6 @@ input[type="checkbox"] {
 .btn-sm {
   padding: 0.3rem 0.8rem;
   font-size: 0.85rem;
-  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.25);
 }
 .btn-ghost {
   background: var(--surface);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fmtClock, toTurns, speakerCount, renameSpeakers, timeLeft, estimate, NLLB_CODES, collapseRepeats, nerEntities, pseudonymize, PLACEHOLDER_RE } from "../shared.js";
+import { fmtClock, toTurns, speakerCount, renameSpeakers, timeLeft, estimate, NLLB_CODES, collapseRepeats, nerEntities, pseudonymize, PLACEHOLDER_RE, keyFromRows } from "../shared.js";
 
 test("fmtClock formats mm:ss", () => {
   assert.equal(fmtClock(65), "01:05");
@@ -88,4 +88,12 @@ test("pseudonymize replaces entities and patterns consistently", () => {
   // The same key carries the numbering into another text.
   assert.equal(pseudonymize(["Jan belde."], [], key).texts[0], "[PERSON 2] belde.");
   assert.equal(out.join(" ").match(PLACEHOLDER_RE).length, 8);
+});
+
+test("pseudonymize twice never nests placeholders, and ignores placeholder-like originals", () => {
+  const first = pseudonymize(["Jan de Vries woont in Enschede."], [[{ type: "PERSON", text: "Jan de Vries" }, { type: "PLACE", text: "Enschede" }]]);
+  const second = pseudonymize(first.texts, [[{ type: "PLACE", text: "PLACE 1" }, { type: "PERSON", text: "PERSON 1" }]], first.key);
+  assert.equal(second.texts[0], "[PERSON 1] woont in [PLACE 1].");
+  assert.equal(second.key.size, 2);
+  assert.equal(keyFromRows([["[PLACE 3]", "ORGANISATION", "PLACE 1"], ["[PERSON 1]", "PERSON", "Jan"]]).size, 1);
 });

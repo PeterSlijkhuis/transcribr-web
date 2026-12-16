@@ -68,7 +68,7 @@ test("whisper worker runs a Parakeet model through parakeet_full and reports pro
         parakeet_full: (...a) => {
           calls.push(["parakeet_full", a[0], a[2], a[3]]);
           setTimeout(() => {
-            for (const l of ["[seg]\t0\t3000\t3200\tGoedemorgen.", "[tok]\t0\t3000\t3150\t0.9800\t Goed", "[tok]\t0\t3150\t3190\t0.3000\temorgen", "[tok]\t0\t3190\t3190\t0.9900\t.", "[prog]\t100", "[done]"]) M.print(l);
+            for (const l of ["[seg]\t0\t3000\t3200\tGoedemorgen.", "[tok]\t0\t3000\t3150\t0.9800\t Goed", "[tok]\t0\t3150\t3190\t0.3000\temorgen", "[tok]\t0\t3190\t3190\t0.9900\t.", "[tok]\t0\t3200\t3210\t0.9000\t ", "[tok]\t0\t3210\t3250\t0.9000\t30", "[tok]\t0\t3250\t3260\t0.9000\te", "[prog]\t100", "[done]"]) M.print(l);
           });
           return 0;
         },
@@ -91,5 +91,7 @@ test("whisper worker runs a Parakeet model through parakeet_full and reports pro
   const result = posted.filter((m) => m.type === "result").pop();
   assert.deepEqual(JSON.parse(JSON.stringify(result.segments[0].words)), [
     { text: "Goedemorgen.", t0: 30, t1: 31.9, p: 0.3 },
+    // A bare-space token starts a new word: "30e" must not glue onto "Goedemorgen.".
+    { text: "30e", t0: 32.1, t1: 32.6, p: 0.9 },
   ]);
 });

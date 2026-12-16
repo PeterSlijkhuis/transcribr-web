@@ -92,6 +92,7 @@ export function collapseRepeats(text) {
 // and Dutch postcodes from patterns. Each is replaced by a numbered
 // placeholder, the same one everywhere it appears.
 
+const PLACEHOLDER_LIKE = /^(?:PERSON|PLACE|ORGANISATION|EMAIL|PHONE|IBAN|POSTCODE)(?:\s*\d+)?$/i;
 export const PLACEHOLDER_RE = /\[(?:PERSON|PLACE|ORGANISATION|EMAIL|PHONE|IBAN|POSTCODE) \d+\]/g;
 
 const NER_TYPES = { PER: "PERSON", LOC: "PLACE", ORG: "ORGANISATION" };
@@ -143,6 +144,7 @@ export function pseudonymize(texts, entities = [], key = new Map()) {
   for (const [type, re] of PATTERNS) for (const t of texts) for (const m of t.matchAll(re)) found.push({ type, text: m[0].trim() });
   found.push(...entities.flat());
   for (const { type, text } of found) {
+    if (PLACEHOLDER_LIKE.test(text)) continue; // "PLACE 1" inside "[PLACE 1]": never a name
     const k = text.toLowerCase().replace(/\s+/g, " ");
     if (key.has(k)) continue;
     // Highest number so far + 1, not a count: a key loaded from a file can
@@ -151,9 +153,12 @@ export function pseudonymize(texts, entities = [], key = new Map()) {
     key.set(k, { type, text, placeholder: `[${type} ${n}]` });
   }
   // Longest first, so "Jan de Vries" goes before "Jan".
-  const items = [...key.values()].sort((a, b) => b.text.length - a.text.length);
+  const items = [...key.values()].filter((it) => !PLACEHOLDER_LIKE.test(it.text)).sort((a, b) => b.text.length - a.text.length);
   const res = items.map((it) => [new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(it.text).replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`, "giu"), it.placeholder]);
-  return { texts: texts.map((t) => res.reduce((s, [re, p]) => s.replace(re, p), t)), key };
+  // Split on existing placeholders (a second run) and leave them untouched.
+  const split = new RegExp(`(${PLACEHOLDER_RE.source})`);
+  const apply = (t) => t.split(split).map((part, i) => (i % 2 ? part : res.reduce((s, [re, p]) => s.replace(re, p), part))).join("");
+  return { texts: texts.map(apply), key };
 }
 
 /// The researcher's own list ("Jan de Vries", or "PLACE: Enschede" for
@@ -184,7 +189,7 @@ export function keyToCsv(key) {
 export function keyFromRows(rows) {
   const key = new Map();
   for (const [placeholder, type, text] of rows) {
-    if (!/^\[[A-Z]+ \d+\]$/.test(placeholder || "") || !text) continue; // header, blank lines
+    if (!/^\[[A-Z]+ \d+\]$/.test(placeholder || "") || !text || PLACEHOLDER_LIKE.test(text.trim())) continue; // header, blank lines, bogus rows from a double run
     key.set(text.toLowerCase().replace(/\s+/g, " "), { type, text, placeholder });
   }
   return key;

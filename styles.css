@@ -1307,3 +1307,22 @@ input[type="checkbox"] {
 }
 .staged-advice { color: var(--warn-ink); font-weight: 600; }
 .staged-advice:empty { display: none; }
+
+/* Step 1: settings for all files, then the per-file list. */
+.settings-group {
+  margin: 1.25rem 0 0;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.settings-group legend,
+.settings-group .group-title {
+  margin: 0;
+  padding: 0 0.4rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.settings-group .group-title { padding: 0; }
+.settings-group .group-hint { margin: 0.25rem 0 0.75rem; }

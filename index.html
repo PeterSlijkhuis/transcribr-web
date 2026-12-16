@@ -63,6 +63,9 @@
         <span class="dropzone-icon" aria-hidden="true">&#8593;</span>
         <span class="dropzone-text"><strong>Drop audio or video files here</strong><br />or click to choose files. Text documents (Word, PDF, txt, csv) open straight in the editor to translate or pseudonymize.</span>
       </label>
+      <fieldset class="settings-group">
+      <legend>Settings for all audio files</legend>
+      <p class="hint group-hint">The master switch: a change here applies to every file in the list below. To give one file different settings, change them in that file's own row.</p>
       <p class="advice"><strong>For the best transcript, set the language and the number of speakers.</strong> "Detect automatically" is a fallback: detection can pick the wrong language or find too many or too few speakers, and Parakeet, the most accurate model for European languages, is only chosen when the language is set.</p>
       <div id="options" class="options">
         <div class="field">
@@ -101,8 +104,10 @@
         <p>On a graphics card, Accurate uses Whisper large-v3-turbo, a newer and larger model that is usually more accurate still.</p>
         <p><strong>Parakeet v3</strong> (669 MB) is a different model for 25 European languages, Dutch, English, German and French among them. It usually makes fewer mistakes than Whisper there, finds the language itself and runs on the processor. Automatic picks it when you set the language to one of them.</p>
       </details>
-      <p class="hint">These apply to every file in the list below. To change one file only, use its own row before you start. Each file shows a rough time, which gets more accurate once a file has finished on this device. The first run also downloads the model.</p>
-      <div id="staged" hidden>
+      </fieldset>
+      <div id="staged" class="settings-group" hidden>
+        <h3 class="group-title">Per audio file</h3>
+        <p class="hint group-hint">Each row starts with the settings above; change a row to override them for that file only. Each file shows a rough time, which gets more accurate once a file has finished on this device. The first run also downloads the model.</p>
         <ul id="staged-list"></ul>
         <button type="button" id="start" class="btn">Start transcribing</button>
       </div>

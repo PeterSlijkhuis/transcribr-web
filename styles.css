@@ -397,16 +397,27 @@ progress::-moz-progress-bar {
   min-height: 0;
 }
 
+/* Two zones side by side: recordings (transcribe) and documents (straight
+   to the editor). One column on narrow screens. */
+.drop-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+@media (max-width: 640px) {
+  .drop-pair {
+    grid-template-columns: 1fr;
+  }
+}
 .dropzone {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 1rem;
+  align-items: flex-start;
+  gap: 0.35rem;
   border: 2px dashed var(--line-strong);
   border-radius: var(--radius);
-  padding: 2rem 1rem;
-  text-align: center;
+  padding: 1.25rem 1.25rem 1.1rem;
   background: var(--surface-2);
   cursor: pointer;
   transition: border-color var(--fast), background-color var(--fast), transform var(--fast) var(--ease);
@@ -427,27 +438,46 @@ progress::-moz-progress-bar {
 .dropzone-icon {
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 50%;
-  background: var(--gradient);
-  color: #fff;
-  font-size: 1.3rem;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.35);
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 1.25rem;
   transition: transform var(--fast) var(--ease);
+}
+.dropzone-icon .icon {
+  margin: 0;
+}
+.dropzone:hover .dropzone-icon {
+  background: var(--surface);
 }
 .dropzone.dragover .dropzone-icon {
   transform: translateY(-3px);
 }
-.dropzone-text {
-  color: var(--muted);
-}
-.dropzone-text strong {
+.dropzone-title {
+  margin-top: 0.3rem;
+  font-size: 1.05rem;
+  font-weight: 650;
   color: var(--ink);
 }
-#file-input {
+.dropzone-text {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.dropzone-text strong {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.dropzone-then {
+  margin-top: auto;
+  padding-top: 0.6rem;
+  color: var(--brand-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+#file-input,
+#doc-input {
   position: absolute;
   width: 1px;
   height: 1px;

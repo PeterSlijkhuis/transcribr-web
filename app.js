@@ -30,7 +30,12 @@ const engineBanner = document.getElementById("engine-banner");
 const engineStatus = document.getElementById("engine-status");
 const engineProgress = document.getElementById("engine-progress");
 const fileInput = document.getElementById("file-input");
-const dropzone = document.getElementById("dropzone");
+// Two drop zones (recordings, documents); either one takes any file and
+// queueFiles sends documents to the editor and the rest to transcription.
+const dropzones = [
+  [document.getElementById("dropzone"), fileInput],
+  [document.getElementById("doc-dropzone"), document.getElementById("doc-input")],
+];
 const jobList = document.getElementById("job-list");
 const numSpeakersInput = document.getElementById("num-speakers");
 const languageInput = document.getElementById("language");
@@ -81,9 +86,11 @@ const translateTo = document.getElementById("translate-to");
 const SIMD_PROBE = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
 
 function disablePicker(text) {
-  fileInput.disabled = true;
-  dropzone.textContent = text;
-  dropzone.style.opacity = "0.5";
+  for (const [zone, input] of dropzones) {
+    input.disabled = true;
+    zone.textContent = text;
+    zone.style.opacity = "0.5";
+  }
 }
 
 function showCompatError(text) {
@@ -2006,20 +2013,22 @@ function queueFiles(fileList) {
   updateStaged();
 }
 
-fileInput.addEventListener("change", () => {
-  queueFiles(fileInput.files);
-  fileInput.value = "";
-});
-dropzone.addEventListener("dragover", (e) => {
-  e.preventDefault();
-  dropzone.classList.add("dragover");
-});
-dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
-dropzone.addEventListener("drop", (e) => {
-  e.preventDefault();
-  dropzone.classList.remove("dragover");
-  queueFiles(e.dataTransfer.files);
-});
+for (const [zone, input] of dropzones) {
+  input.addEventListener("change", () => {
+    queueFiles(input.files);
+    input.value = "";
+  });
+  zone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    zone.classList.add("dragover");
+  });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("dragover");
+    queueFiles(e.dataTransfer.files);
+  });
+}
 
 document.querySelectorAll(".panel-toggle").forEach((toggle) => {
   toggle.addEventListener("click", () => {

@@ -70,11 +70,22 @@
     </button>
     <div id="files-body" class="panel-body">
       <div class="collapsible-inner">
-      <label id="dropzone" for="file-input" class="dropzone">
-        <input type="file" id="file-input" accept="audio/*,video/*,.txt,.md,.csv,.tsv,.docx,.pdf" multiple />
-        <span class="dropzone-icon" aria-hidden="true">&#8593;</span>
-        <span class="dropzone-text"><strong>Drop audio or video files here</strong><br />or click to choose files. Text documents (Word, PDF, txt, csv) open straight in the editor to translate or pseudonymize.</span>
-      </label>
+      <div class="drop-pair">
+        <label id="dropzone" for="file-input" class="dropzone">
+          <input type="file" id="file-input" accept="audio/*,video/*" multiple />
+          <span class="dropzone-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>
+          <span class="dropzone-title">Recordings</span>
+          <span class="dropzone-text"><strong>Drop audio or video files here</strong> or click to choose. You get a transcript with speakers and timings.</span>
+          <span class="dropzone-then">Then, in the editor: translate it into 97 languages or pseudonymize it.</span>
+        </label>
+        <label id="doc-dropzone" for="doc-input" class="dropzone">
+          <input type="file" id="doc-input" accept=".txt,.md,.csv,.tsv,.docx,.pdf" multiple />
+          <span class="dropzone-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span>
+          <span class="dropzone-title">Documents</span>
+          <span class="dropzone-text"><strong>Drop a Word, PDF, txt or csv file</strong> or click to choose. No transcribing: it is ready at once under Queue &amp; results.</span>
+          <span class="dropzone-then">Then, in the editor: translate it into 97 languages or pseudonymize it.</span>
+        </label>
+      </div>
       <fieldset class="settings-group">
       <legend>Settings for all audio files</legend>
       <p class="hint group-hint">The master switch: a change here applies to every file in the list below. To give one file different settings, change them in that file's own row.</p>
@@ -87,8 +98,8 @@
         </div>
         <div class="field">
           <label for="num-speakers">Speakers</label>
-          <input type="number" id="num-speakers" min="0" max="20" value="0" />
-          <p class="hint"><strong>Enter the number of people who speak.</strong> 0 = detect automatically, which often finds too many or too few. 1 skips speaker detection, which is faster.</p>
+          <input type="number" id="num-speakers" min="0" max="20" value="1" />
+          <p class="hint"><strong>Enter the number of people who speak:</strong> 2 for most interviews. 1 skips speaker detection, which is faster. 0 detects the number automatically, which often finds too many or too few.</p>
         </div>
         <div class="field">
           <label for="language">Language</label>
@@ -138,7 +149,7 @@
       <div class="collapsible-inner">
       <p class="tab-warning"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>Files still waiting or in progress live only in this browser tab: closing or reloading it loses them. Finished transcripts are kept in this browser unless you turn that off in Settings.</p>
       <button type="button" id="clear-done" class="btn btn-sm btn-ghost" hidden>Clear finished files</button>
-      <ul id="job-list" data-empty="No files yet. Add a recording or document in step 1 and it shows up here."></ul>
+      <ul id="job-list" data-empty="No files yet. Add a recording in step 1 and it shows up here. Open a finished transcript to correct, translate or pseudonymize it."></ul>
       </div>
     </div>
   </section>
@@ -315,7 +326,7 @@
         <li><strong>Find the speakers.</strong> A second model (sherpa-onnx) works out who spoke when, and each sentence is given to the speaker talking at that moment.</li>
         <li><strong>Translate, if you ask.</strong> Once you've corrected it in the editor, the text can be translated between 97 languages with Meta's NLLB-200 model, also in the browser.</li>
         <li><strong>Pseudonymize, if you ask.</strong> A name recognition model and a few patterns replace names, places, organisations and contact details with placeholders like [PERSON 1], also in the browser. It misses some, so read the text before sharing.</li>
-        <li><strong>Documents too.</strong> Word, PDF, txt and csv files skip transcription and open straight in the editor, to translate or pseudonymize. Scanned PDFs without text can't be read.</li>
+        <li><strong>Documents too.</strong> Word, PDF, txt and csv files skip transcription and are ready at once to open in the editor, to translate or pseudonymize. Scanned PDFs without text can't be read.</li>
         <li><strong>Edit and download.</strong> Fix words and speaker names in the editor, then download Word, CSV, JSON or SRT subtitles.</li>
       </ol>
       <p class="hint">Finished transcripts and your edits are kept in this browser, so they are still here next time, unless you turn that off in Settings. Your recordings are never stored. Removing a file deletes its transcript. Every download ends with a methods paragraph and references in APA style, naming each model used.</p>

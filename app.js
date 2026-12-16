@@ -30,7 +30,12 @@ const engineBanner = document.getElementById("engine-banner");
 const engineStatus = document.getElementById("engine-status");
 const engineProgress = document.getElementById("engine-progress");
 const fileInput = document.getElementById("file-input");
-const dropzone = document.getElementById("dropzone");
+// Two drop zones (recordings, documents); either one takes any file and
+// queueFiles sends documents to the editor and the rest to transcription.
+const dropzones = [
+  [document.getElementById("dropzone"), fileInput],
+  [document.getElementById("doc-dropzone"), document.getElementById("doc-input")],
+];
 const jobList = document.getElementById("job-list");
 const numSpeakersInput = document.getElementById("num-speakers");
 const languageInput = document.getElementById("language");
@@ -81,9 +86,11 @@ const translateTo = document.getElementById("translate-to");
 const SIMD_PROBE = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
 
 function disablePicker(text) {
-  fileInput.disabled = true;
-  dropzone.textContent = text;
-  dropzone.style.opacity = "0.5";
+  for (const [zone, input] of dropzones) {
+    input.disabled = true;
+    zone.textContent = text;
+    zone.style.opacity = "0.5";
+  }
 }
 
 function showCompatError(text) {
@@ -613,6 +620,8 @@ function exportMenu(job, summaryClass) {
       <button type="button" class="export-json">Data <small>.json</small></button>
       <button type="button" class="export-nvivo">NVivo <small>.txt</small></button>
       <button type="button" class="export-maxqda">MAXQDA <small>.txt</small></button>
+      <button type="button" class="export-key" hidden>Key <small>.csv</small></button>
+      <label class="menu-check" hidden><input type="checkbox" class="include-key" checked /> Add the key to downloads</label>
     </div>
   `;
   const baseName = job.name.replace(/\.[^.]+$/, "");
@@ -629,23 +638,43 @@ function exportMenu(job, summaryClass) {
   const methodText = () => apaMethodText(job, languageName, appUrl);
   const withMethod = (file) => triggerDownload(new Blob([methodText()], { type: "text/plain;charset=utf-8" }), file.replace(/\.[^.]+$/, "_method.txt"));
   menu.querySelector(".export-txt").hidden = !doc;
-  const actions = {
-    docx: () => downloadDocx(baseName, rows(), `${baseName}${suffix}${lang()}.docx`, editorLayout.value === "lines", doc, method()),
-    // The original-language copy: as transcribed and corrected, before translation.
-    original: () => downloadDocx(baseName, renameSpeakers(job.original.rows, job.names), `${baseName}${suffix}_${job.original.language || "original"}.docx`, editorLayout.value === "lines", doc, method({ ...job, translatedTo: null })),
-    txt: () => triggerDownload(new Blob([job.rows.map((r) => r.transcribed_text).join("\n\n") + "\n\n\n" + methodText()], { type: "text/plain" }), `${baseName}${suffix}${lang()}.txt`),
-    srt: () => { downloadSrt(rows(), `${baseName}_transcript${lang()}.srt`); withMethod(`${baseName}_transcript${lang()}.srt`); },
-    csv: () => { downloadCsv(rows(), `${baseName}_transcript${lang()}.csv`); withMethod(`${baseName}_transcript${lang()}.csv`); },
-    json: () => downloadJson(job.name, job.durationSec, rows(), { model: job.model, translatedTo: job.translatedTo, method: method() }, `${baseName}_transcript${lang()}.json`),
-    nvivo: () => { downloadQda("nvivo", rows(), `${baseName}_nvivo${lang()}.txt`); withMethod(`${baseName}_nvivo${lang()}.txt`); },
-    maxqda: () => downloadQda("maxqda", rows(), `${baseName}_maxqda${lang()}.txt`, methodText()),
+  const file = {
+    docx: () => `${baseName}${suffix}${lang()}.docx`,
+    original: () => `${baseName}${suffix}_${job.original.language || "original"}.docx`,
+    txt: () => `${baseName}${suffix}${lang()}.txt`,
+    srt: () => `${baseName}_transcript${lang()}.srt`,
+    csv: () => `${baseName}_transcript${lang()}.csv`,
+    json: () => `${baseName}_transcript${lang()}.json`,
+    nvivo: () => `${baseName}_nvivo${lang()}.txt`,
+    maxqda: () => `${baseName}_maxqda${lang()}.txt`,
   };
+  const actions = {
+    docx: () => downloadDocx(baseName, rows(), file.docx(), editorLayout.value === "lines", doc, method()),
+    // The original-language copy: as transcribed and corrected, before translation.
+    original: () => downloadDocx(baseName, renameSpeakers(job.original.rows, job.names), file.original(), editorLayout.value === "lines", doc, method({ ...job, translatedTo: null })),
+    txt: () => triggerDownload(new Blob([job.rows.map((r) => r.transcribed_text).join("\n\n") + "\n\n\n" + methodText()], { type: "text/plain" }), file.txt()),
+    srt: () => { downloadSrt(rows(), file.srt()); withMethod(file.srt()); },
+    csv: () => { downloadCsv(rows(), file.csv()); withMethod(file.csv()); },
+    json: () => downloadJson(job.name, job.durationSec, rows(), { model: job.model, translatedTo: job.translatedTo, method: method() }, file.json()),
+    nvivo: () => { downloadQda("nvivo", rows(), file.nvivo()); withMethod(file.nvivo()); },
+    maxqda: () => downloadQda("maxqda", rows(), file.maxqda(), methodText()),
+  };
+  // After pseudonymizing, the key comes along as an extra file named after
+  // the download, unless unticked (for sharing the transcript).
+  const keyBox = menu.querySelector(".include-key");
+  const keyEntry = menu.querySelector(".export-key");
+  const hasKey = () => Boolean(job.pseudoKey && job.pseudoKey.size);
+  keyEntry.addEventListener("click", () => {
+    menu.open = false;
+    downloadKey(job, baseName);
+  });
   // A translated transcript offers the original-language Word document too.
   // Checked on opening, as translating in the editor happens after the menu
   // is made.
   menu.addEventListener("toggle", () => {
     const both = Boolean(job.translatedTo && job.original);
     menu.querySelector(".export-original").hidden = !both;
+    keyEntry.hidden = keyBox.parentElement.hidden = !hasKey();
     menu.querySelector(".export-docx").firstChild.textContent = both ? `Word document, ${languageName(job.translatedTo)} ` : "Word document ";
     if (both) menu.querySelector(".export-original").firstChild.textContent = `Word document, ${job.original.language ? languageName(job.original.language) : "original language"} `;
   });
@@ -653,6 +682,7 @@ function exportMenu(job, summaryClass) {
     menu.querySelector(`.export-${kind}`).addEventListener("click", () => {
       menu.open = false;
       run();
+      if (hasKey() && keyBox.checked) downloadKey(job, file[kind]());
     });
   }
   return menu;
@@ -1425,6 +1455,8 @@ const pseudoKey = document.getElementById("pseudo-key");
 const pseudoLang = document.getElementById("pseudo-lang");
 const pseudoNames = document.getElementById("pseudo-names");
 const pseudoKeySave = document.getElementById("pseudo-key-save");
+const pseudoReview = document.getElementById("pseudo-review");
+const pseudoKeyStep = document.getElementById("pseudo-keystep");
 const pseudoKeyLoad = document.getElementById("pseudo-key-load");
 // The languages the name recognition model was trained on.
 const NER_LANGUAGES = ["ar", "de", "en", "es", "fr", "it", "lv", "nl", "pt", "zh"];
@@ -1461,9 +1493,9 @@ document.getElementById("pseudo-close").addEventListener("click", () => showPseu
 
 function renderPseudoKey(job) {
   const items = job.pseudoKey ? [...job.pseudoKey.values()] : [];
-  pseudoKey.hidden = !items.length;
-  pseudoKeySave.hidden = !items.length;
-  pseudoKey.querySelector("summary").textContent = `${items.length} replaced (this list isn't saved)`;
+  pseudoReview.hidden = !job.pseudonymized;
+  pseudoKeyStep.hidden = !items.length;
+  pseudoKey.querySelector("summary").textContent = `${items.length} replaced`;
   pseudoKey.querySelector("ul").replaceChildren(...items.map((it) => {
     const li = document.createElement("li");
     li.textContent = `${it.placeholder} ${it.text}`;
@@ -1524,10 +1556,11 @@ pseudoRun.addEventListener("click", async () => {
   }
 });
 
-pseudoKeySave.addEventListener("click", () => {
-  const job = current;
-  triggerDownload(new Blob(["\ufeff" + keyToCsv(job.pseudoKey)], { type: "text/csv;charset=utf-8" }), `${job.name.replace(/\.[^.]+$/, "")}_pseudonym_key.csv`);
-});
+// The key as its own file, named after the transcript it belongs to.
+function downloadKey(job, file) {
+  triggerDownload(new Blob(["\ufeff" + keyToCsv(job.pseudoKey)], { type: "text/csv;charset=utf-8" }), file.replace(/\.[^.]+$/, "") + "_pseudonymize_key.csv");
+}
+pseudoKeySave.addEventListener("click", () => downloadKey(current, current.name));
 
 // A key from an earlier interview: its placeholders are used again, and new
 // names get the next free number.
@@ -2006,20 +2039,22 @@ function queueFiles(fileList) {
   updateStaged();
 }
 
-fileInput.addEventListener("change", () => {
-  queueFiles(fileInput.files);
-  fileInput.value = "";
-});
-dropzone.addEventListener("dragover", (e) => {
-  e.preventDefault();
-  dropzone.classList.add("dragover");
-});
-dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
-dropzone.addEventListener("drop", (e) => {
-  e.preventDefault();
-  dropzone.classList.remove("dragover");
-  queueFiles(e.dataTransfer.files);
-});
+for (const [zone, input] of dropzones) {
+  input.addEventListener("change", () => {
+    queueFiles(input.files);
+    input.value = "";
+  });
+  zone.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    zone.classList.add("dragover");
+  });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    zone.classList.remove("dragover");
+    queueFiles(e.dataTransfer.files);
+  });
+}
 
 document.querySelectorAll(".panel-toggle").forEach((toggle) => {
   toggle.addEventListener("click", () => {

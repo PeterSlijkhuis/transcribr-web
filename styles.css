@@ -1,6 +1,7 @@
 /* styles.css -- design tokens and look follow StatLab
-   (github.com/PeterSlijkhuis/StatLab, src/App.css): indigo-to-sky gradient,
-   pill buttons, soft cards. Tune the look here, in the tokens. */
+   (github.com/PeterSlijkhuis/StatLab, src/App.css): one indigo accent,
+   pill controls, soft cards. No gradients and no glows: a solid accent keeps
+   the page from looking generated. Tune the look here, in the tokens. */
 :root {
   color-scheme: light;
   --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -20,7 +21,7 @@
   --brand-ink: #3730a3;
   --brand-line: #c7d2fe;
   --on-brand: #fff;
-  --gradient: linear-gradient(135deg, #6366f1 0%, #2563eb 55%, #0ea5e9 100%);
+  --brand-hover: #4338ca;
 
   --success: #16a34a;
   --success-line: #86efac;
@@ -64,6 +65,7 @@
   --brand-ink: #c7d2fe;
   --brand-line: #3e4787;
   --on-brand: #0b1120;
+  --brand-hover: #a5acfa;
 
   --success-line: #1f6b3d;
   --warn-ink: #fcd34d;
@@ -107,104 +109,148 @@ body {
 ::selection {
   background: var(--brand-line);
 }
+/* Headings break evenly; paragraphs avoid a lone last word. */
+h1, h2, h3, .step-heading, summary {
+  text-wrap: balance;
+}
+p, li, dd {
+  text-wrap: pretty;
+}
+/* Line icons (inline SVG) in place of emoji, so they match the text color
+   and weight on every OS. */
+.icon {
+  flex: none;
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 0.4em;
+  vertical-align: -0.17em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Hidden until focused with the keyboard. */
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 10;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--brand-ink);
+  font-weight: 650;
+  box-shadow: var(--shadow);
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
 
 /* ---- Header ------------------------------------------------------------ */
+/* Header: a calm surface with one accent, title on the left and the three
+   jobs as a numbered list on the right (stacked on narrow screens). */
 .hero {
   position: relative;
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-areas:
+    "eyebrow eyebrow"
+    "intro   steps";
+  column-gap: 2.5rem;
   margin-bottom: 1.75rem;
-  padding: 2rem 2.25rem;
+  padding: 1.6rem 2rem 2rem;
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  color: #fff;
-  background: var(--gradient);
-  box-shadow: var(--shadow-lg);
-}
-.hero::after {
-  content: "";
-  position: absolute;
-  inset: auto -10% -60% auto;
-  width: 26rem;
-  height: 26rem;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.22), transparent 65%);
-  pointer-events: none;
-  animation: drift 14s ease-in-out infinite alternate;
-}
-@keyframes drift {
-  to {
-    transform: translate(-3rem, -2rem) scale(1.1);
-  }
+  background:
+    radial-gradient(38rem 20rem at 100% 0%, color-mix(in srgb, var(--brand) 7%, transparent), transparent 70%),
+    var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 .hero-eyebrow {
-  display: inline-flex;
-  margin: 0;
-  padding: 0.25rem 0.75rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  font-size: 0.8rem;
-  font-weight: 650;
+  grid-area: eyebrow;
+  margin: 0 0 1.25rem;
+  padding-right: 7rem; /* clear of the Settings button */
+  color: var(--brand-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.hero-intro {
+  grid-area: intro;
 }
 .hero h1 {
-  margin: 0.4rem 0 0.4rem;
-  font-size: clamp(2rem, 1.5rem + 2.5vw, 2.8rem);
+  margin: 0 0 0.6rem;
+  font-size: clamp(2.4rem, 1.6rem + 3vw, 3.4rem);
   font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 .subtitle {
   margin: 0;
-  max-width: 36rem;
-  color: rgba(255, 255, 255, 0.88);
+  max-width: 30rem;
+  color: var(--ink-2);
+  font-size: 1.02rem;
 }
 .hero-steps {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin: 1.25rem 0 0;
+  grid-area: steps;
+  align-self: end;
+  margin: 0;
   padding: 0;
   list-style: none;
   counter-reset: hero-step;
 }
 .hero-steps li {
   counter-increment: hero-step;
-  padding: 0.8rem 0.95rem;
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--line);
+}
+.hero-steps li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.hero-steps li::before {
+  content: "0" counter(hero-step);
+  grid-row: span 2;
+  padding-top: 0.15rem;
+  color: var(--brand);
+  font-size: 0.85rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 .hero-steps strong {
-  display: block;
-  font-size: 1.05rem;
-  font-weight: 750;
+  font-size: 1.02rem;
+  font-weight: 650;
 }
-.hero-steps strong::before {
-  content: counter(hero-step) ". ";
-  opacity: 0.7;
-}
-.hero-steps .nowrap { display: inline; margin: 0; white-space: nowrap; }
-.hero-steps span {
-  display: block;
-  margin-top: 0.2rem;
-  font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.88);
-}
-@media (max-width: 640px) {
-  .hero-steps { grid-template-columns: 1fr; }
+.hero-steps .nowrap { white-space: nowrap; }
+.hero-steps strong + span {
+  font-size: 0.875rem;
+  color: var(--muted);
 }
 .privacy-badge {
-  position: relative;
-  z-index: 1;
-  display: inline-block;
+  display: flex;
+  align-items: flex-start;
   margin: 1.1rem 0 0;
-  padding: 0.55rem 0.9rem;
-  max-width: 36rem;
-  border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  max-width: 30rem;
+  color: var(--ink-2);
   font-size: 0.85rem;
   font-weight: 550;
+}
+.privacy-badge .icon {
+  margin-top: 0.2em;
+  color: var(--success);
+}
+@media (max-width: 760px) {
+  .hero {
+    grid-template-columns: 1fr;
+    grid-template-areas: "eyebrow" "intro" "steps";
+    padding: 1.25rem 1.25rem 1.5rem;
+  }
+  .hero-steps {
+    margin-top: 1.5rem;
+  }
 }
 
 /* ---- Banners ------------------------------------------------------------ */
@@ -229,7 +275,7 @@ body {
   margin-top: 0.6rem;
 }
 
-/* Progress bars as StatLab's slim gradient meters. */
+/* Progress bars: slim meters in the solid accent. */
 progress {
   appearance: none;
   height: 6px;
@@ -243,12 +289,12 @@ progress::-webkit-progress-bar {
   border-radius: 999px;
 }
 progress::-webkit-progress-value {
-  background: var(--gradient);
+  background: var(--brand);
   border-radius: 999px;
   transition: width 0.2s ease;
 }
 progress::-moz-progress-bar {
-  background: var(--gradient);
+  background: var(--brand);
   border-radius: 999px;
 }
 
@@ -353,16 +399,27 @@ progress::-moz-progress-bar {
   min-height: 0;
 }
 
+/* Two zones side by side: recordings (transcribe) and documents (straight
+   to the editor). One column on narrow screens. */
+.drop-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+@media (max-width: 640px) {
+  .drop-pair {
+    grid-template-columns: 1fr;
+  }
+}
 .dropzone {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 1rem;
+  align-items: flex-start;
+  gap: 0.35rem;
   border: 2px dashed var(--line-strong);
   border-radius: var(--radius);
-  padding: 2rem 1rem;
-  text-align: center;
+  padding: 1.25rem 1.25rem 1.1rem;
   background: var(--surface-2);
   cursor: pointer;
   transition: border-color var(--fast), background-color var(--fast), transform var(--fast) var(--ease);
@@ -383,27 +440,46 @@ progress::-moz-progress-bar {
 .dropzone-icon {
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 50%;
-  background: var(--gradient);
-  color: #fff;
-  font-size: 1.3rem;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.35);
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 1.25rem;
   transition: transform var(--fast) var(--ease);
+}
+.dropzone-icon .icon {
+  margin: 0;
+}
+.dropzone:hover .dropzone-icon {
+  background: var(--surface);
 }
 .dropzone.dragover .dropzone-icon {
   transform: translateY(-3px);
 }
-.dropzone-text {
-  color: var(--muted);
-}
-.dropzone-text strong {
+.dropzone-title {
+  margin-top: 0.3rem;
+  font-size: 1.05rem;
+  font-weight: 650;
   color: var(--ink);
 }
-#file-input {
+.dropzone-text {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.dropzone-text strong {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.dropzone-then {
+  margin-top: auto;
+  padding-top: 0.6rem;
+  color: var(--brand-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+#file-input,
+#doc-input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -413,7 +489,7 @@ progress::-moz-progress-bar {
 
 .options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: minmax(16.5rem, 1.6fr) repeat(2, minmax(9.5rem, 1fr));
   gap: 1rem;
   margin-top: 1.25rem;
 }
@@ -484,22 +560,28 @@ input[type="checkbox"] {
 /* ---- Settings ------------------------------------------------------------ */
 .settings-open {
   position: absolute;
-  top: 1rem;
-  right: 1rem;
+  top: 1.1rem;
+  right: 1.25rem;
   z-index: 1;
+  display: inline-flex;
+  align-items: center;
   font: inherit;
   font-size: 0.85rem;
-  font-weight: 650;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-weight: 600;
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
   border-radius: 999px;
   padding: 0.35rem 0.9rem;
   cursor: pointer;
+  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
-.settings-open:hover,
-.settings-open:focus-visible {
-  background: rgba(255, 255, 255, 0.28);
+.settings-open:hover {
+  background: var(--surface-2);
+  border-color: var(--brand-line);
+}
+.settings-open:active {
+  transform: scale(0.97);
 }
 .model-guide,
 .prompt-box {
@@ -565,15 +647,15 @@ input[type="checkbox"] {
   padding: 0.5rem 1.1rem;
   border-radius: 999px;
   border: 1px solid transparent;
-  background: var(--gradient);
-  color: #fff;
-  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.3);
+  background: var(--brand);
+  color: var(--on-brand);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
   transition: transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease), background var(--fast), border-color var(--fast);
 }
 .btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 10px 24px rgba(79, 70, 229, 0.4);
+  background: var(--brand-hover);
+  box-shadow: var(--shadow);
 }
 .btn:active {
   transform: translateY(0) scale(0.98);
@@ -581,7 +663,6 @@ input[type="checkbox"] {
 .btn-sm {
   padding: 0.3rem 0.8rem;
   font-size: 0.85rem;
-  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.25);
 }
 .btn-ghost {
   background: var(--surface);
@@ -605,6 +686,18 @@ input[type="checkbox"] {
   font-size: 0.85rem;
 }
 #clear-done { margin-top: 0.75rem; }
+/* Empty queue: say what will appear here instead of showing nothing. */
+#job-list:empty::before {
+  content: attr(data-empty);
+  display: block;
+  margin-top: 0.75rem;
+  padding: 1.1rem 1rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
 #job-list {
   list-style: none;
   padding: 0;
@@ -875,6 +968,246 @@ input[type="checkbox"] {
 #pseudo-progress {
   width: 8rem;
 }
+/* The Pseudonymize panel: a short numbered flow (Replace, Review, Keep the
+   key); the last two appear once names have been replaced. */
+#pseudo-bar.pseudo-panel {
+  display: block;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 0.9rem 1.25rem 1rem;
+  text-align: left;
+}
+.pseudo-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.pseudo-head > div {
+  flex: 1;
+}
+.pseudo-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+/* Once names are replaced the panel is about the result: drop the intro. */
+.pseudo-panel:has(#pseudo-review:not([hidden])) .pseudo-sub {
+  display: none;
+}
+.pseudo-sub {
+  margin: 0.15rem 0 0;
+  max-width: 46rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+#pseudo-bar .pseudo-warn {
+  margin: 0.7rem 0 0;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius-sm);
+  background: var(--warn-tint);
+  color: var(--warn-ink);
+  font-size: 0.85rem;
+}
+.pseudo-steps {
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: pseudo-step;
+}
+.pseudo-steps > li {
+  counter-increment: pseudo-step;
+  position: relative;
+  padding: 0 0 0.8rem 2rem;
+}
+.pseudo-steps > li::before {
+  content: counter(pseudo-step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.pseudo-step-title {
+  display: block;
+  margin-bottom: 0.35rem;
+  line-height: 1.4rem;
+}
+.pseudo-steps p {
+  margin: 0 0 0.5rem;
+  max-width: 46rem;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+.pseudo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.pseudo-more {
+  margin-top: 0.55rem;
+  font-size: 0.85rem;
+}
+.pseudo-more summary {
+  cursor: pointer;
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+.pseudo-more label:not(.btn) {
+  display: block;
+  margin: 0.5rem 0 0.25rem;
+  color: var(--muted);
+}
+.pseudo-more textarea {
+  width: 100%;
+  max-width: 46rem;
+  font: inherit;
+  resize: vertical;
+}
+.pseudo-more p {
+  margin: 0.5rem 0 0;
+}
+.pseudo-key {
+  font-size: 0.85rem;
+}
+.pseudo-key ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+  max-height: 8rem;
+  overflow: auto;
+}
+.menu-check {
+  display: block;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.7rem 0.25rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 0.82rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.editor-body {
+  flex: 1 1 0;
+}
+/* An opened document: just the text, no speakers, times or player. */
+.editor.doc .editor-side,
+.editor.doc .seg-gutter,
+.editor.doc .editor-player,
+.editor.doc .lines-pick {
+  display: none;
+}
+.editor.doc .editor-body,
+.editor.doc .seg {
+  grid-template-columns: 1fr;
+}
+.editor.doc .seg {
+  margin-top: 0.9rem;
+}
+.editor.doc .seg:first-child {
+  margin-top: 0;
+}
+.editor::backdrop {
+  background: var(--bg);
+}
+.editor-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 1.25rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.editor-title {
+  flex: 1;
+  min-width: 0;
+}
+.editor-title h2 {
+  margin: 0;
+  font-size: 1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor-title p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.editor-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.editor-tools .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+.find-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1.25rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.find-bar input,
+.speaker-item input {
+  font: inherit;
+  padding: 0.3rem 0.7rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.find-bar input {
+  width: 12rem;
+}
+.find-group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+#find-count {
+  color: var(--muted);
+  min-width: 5.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.btn-icon {
+  min-width: 2rem;
+  padding-inline: 0.5rem;
+}
+.find-case {
+  font-weight: 450;
+  font-size: 0.85rem;
+  margin-left: 0.3rem;
+}
+.find-bar .find-case input {
+  width: auto;
+}
+#find-close,
+#translate-close,
+#pseudo-close {
+  margin-left: auto;
+}
+#translate-status,
+#pseudo-status {
+  color: var(--muted);
+}
+#translate-progress,
+#pseudo-progress {
+  width: 8rem;
+}
 #pseudo-bar .pseudo-hint,
 #pseudo-bar .pseudo-key,
 #pseudo-bar .pseudo-own {
@@ -930,6 +1263,7 @@ input[type="checkbox"] {
 }
 .speaker-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
 }
@@ -947,9 +1281,16 @@ input[type="checkbox"] {
   font-weight: 650;
   color: hsl(var(--hue), 60%, var(--speaker-l));
 }
+/* Own row under the name, so the narrow sidebar doesn't squeeze the name. */
 .speaker-merge {
-  flex: 0 0 auto;
-  width: 5.2rem;
+  order: 3;
+  flex: 1 0 100%;
+  margin-left: 1.05rem; /* clear of the color dot */
+  max-width: calc(100% - 1.05rem);
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
   font: inherit;
   font-size: 0.78rem;
   color: var(--muted);
@@ -1230,11 +1571,13 @@ input[type="checkbox"] {
   body {
     padding: 1rem 0.85rem 3rem;
   }
-  .hero {
-    padding: 3.5rem 1.25rem 1.5rem; /* room for the Settings button above the eyebrow */
-  }
   .field-wide {
     grid-column: span 1;
+  }
+}
+@media (max-width: 720px) {
+  .options {
+    grid-template-columns: 1fr;
   }
 }
 .visually-hidden {

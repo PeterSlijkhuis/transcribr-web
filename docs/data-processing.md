@@ -12,7 +12,7 @@ from this repository.
 | Audio and video recordings | In the researcher's browser tab, on their own computer (processor or graphics card) | Nowhere. Held in the tab's memory only while open. | Nobody |
 | Transcripts and edits | In the browser tab | In that browser's local storage (IndexedDB, unencrypted) on that computer, unless *Settings → Keep finished transcripts in this browser* is off; deleted with **Remove**, **Clear finished files** or by turning that setting off | Nobody |
 | Text documents opened in the editor | In the browser tab | As transcripts above | Nobody |
-| Pseudonymization key (real name to placeholder) | In the browser tab | Nowhere, unless the researcher downloads it with **Download the key** | Nobody |
+| Pseudonymization key (real name to placeholder) | In the browser tab | Nowhere, unless the researcher downloads it: with **Download the key**, or as an extra `_pseudonymize_key.csv` file next to each download of a pseudonymized transcript (can be switched off in the Download menu). Never saved in the browser, so it is gone when the tab closes. | Nobody |
 | Names typed under *Always replace these* | In the browser tab | Nowhere; gone when the tab closes | Nobody |
 | Downloads (Word, CSV, JSON, SRT, NVivo, MAXQDA, key) | Written by the browser | Wherever the researcher saves them | Whoever the researcher shares them with |
 

@@ -2,8 +2,8 @@
 
 # Transcribr
 
-**Transcription and speaker diarization that runs entirely in your browser.**
-No server, no install, no upload. Your audio never leaves your machine.
+**Transcribe, translate and pseudonymize interviews and documents, entirely in your browser.**
+No server, no install, no upload. Your recordings and texts never leave your machine.
 
 [![Test and deploy](https://github.com/PeterSlijkhuis/transcribr-web/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/PeterSlijkhuis/transcribr-web/actions/workflows/deploy-pages.yml)
 [![Live on GitHub Pages](https://img.shields.io/badge/demo-live-brightgreen)](https://peterslijkhuis.github.io/transcribr-web/)
@@ -34,7 +34,9 @@ No server, no install, no upload. Your audio never leaves your machine.
 ## What it does
 
 Drop in an audio or video file and get back a transcript with speaker labels,
-ready to export. [Whisper](https://github.com/ggml-org/whisper.cpp) and a
+ready to export. Once it's corrected, translate it into another language or
+replace the names in it with placeholders. Word, PDF, txt and csv documents
+skip the transcribing and go straight to translating or pseudonymizing. [Whisper](https://github.com/ggml-org/whisper.cpp) and a
 speaker-diarization pipeline ([sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx))
 are compiled to WebAssembly and run on your own processor, or on your graphics
 card through WebGPU, inside the browser tab. Translation into another language
@@ -42,7 +44,7 @@ runs the same way, with Meta's [NLLB-200](https://huggingface.co/facebook/nllb-2
 
 | | |
 | --- | --- |
-| 🎙️ **Transcription** | Whisper in three sizes, in about 100 languages |
+| 🎙️ **Transcription** | Whisper in three sizes, in about 100 languages, or NVIDIA Parakeet v3 for 25 European languages |
 | 🌐 **Translation** | From and to any of 97 languages with NLLB-200, in the editor once the transcript is corrected, in the browser |
 | 🖥️ **Graphics card** | Runs Whisper and the translation on WebGPU when your device has a usable GPU, several times faster |
 | 👥 **Speaker detection** | Finds who spoke when, automatically or for a fixed number of speakers |
@@ -61,34 +63,47 @@ runs the same way, with Meta's [NLLB-200](https://huggingface.co/facebook/nllb-2
 
 The page walks you through two numbered steps.
 
-**1. Add your files.** Drag audio or video onto the drop zone, or click to
-choose. Anything your browser can play works (MP3, WAV, M4A, MP4, WebM, ...).
-Each file then waits in a list with its length, a rough time estimate, and its own model,
-speaker count and language, starting from the values set above the list.
-Text documents (Word `.docx`, PDF, `.txt`, `.md`, `.csv`, `.tsv`) skip the
-list: they open straight away as a document, without player, speakers or
-times, so you can edit, translate or pseudonymize them and download Word or
-plain text. A PDF needs real text in it: scanned PDFs would need text
-recognition (OCR), which the app doesn't do. A csv row becomes one
-paragraph with its cells joined by ` | `.
+**1. Add your files.** Two drop zones sit side by side:
+
+- **Recordings** takes audio or video. Drag it in or click to choose;
+  anything your browser can play works (MP3, WAV, M4A, MP4, WebM, ...). Each
+  file then waits in a list with its length, a rough time estimate, and its
+  own model, speaker count and language, starting from the values set above
+  the list.
+- **Documents** takes Word (`.docx`), PDF, `.txt`, `.md`, `.csv` and `.tsv`.
+  These skip the list and the transcribing: they appear under **Queue &
+  results** at once, and open as a document without player, speakers or
+  times, so you can edit, translate or pseudonymize them and download Word or
+  plain text. A PDF needs real text in it: scanned PDFs would need text
+  recognition (OCR), which the app doesn't do. A csv row becomes one
+  paragraph with its cells joined by ` | `.
+
+Both zones say what comes next: after transcribing, the editor can **translate**
+the transcript into any of 97 languages and **pseudonymize** it. Either zone
+accepts any supported file and sends it the right way.
 The model starts on *Automatic*, which picks the best one for your device.
 
 > **Set the language and the number of speakers.** Transcribr works best
-> when you tell it both. "Detect automatically" is a fallback: language
-> detection listens to the first seconds and can guess wrong (accents,
-> code-switching, a quiet start), and only a set language lets *Automatic*
-> choose Parakeet, the most accurate model for 25 European languages.
-> Speaker detection with the count at 0 often finds too many speakers in
-> busy conversations, or merges similar voices. Each file's row reminds you
-> when either is still on detect.
- **Words to expect** (optional) takes names, places and terms as they should
+> when you tell it both. **Speakers** starts at 1 (no speaker detection);
+> enter 2 for a typical interview. "Detect automatically" is a fallback:
+> language detection listens to the first seconds and can guess wrong
+> (accents, code-switching, a quiet start), and only a set language lets
+> *Automatic* choose Parakeet, the most accurate model for 25 European
+> languages. Speaker detection with the count at 0 often finds too many
+> speakers in busy conversations, or merges similar voices. Each file's row
+> reminds you when either is still on detect.
+
+**Words to expect** (optional) takes names, places and terms as they should
 be spelled; written like speech ("Eh, ja, nou...") it also makes Whisper keep
 hesitations. It works with Whisper on the processor only (not with Parakeet) and is never saved.
 Press **Start transcribing** when the list is right. Your
 default model is remembered in your browser; light/dark appearance and the
-processor or graphics card choice live under **⚙️ Settings** at the top right.
+processor or graphics card choice live under **Settings** at the top right.
 
-<img src="docs/images/start.png" alt="The start of the page: the Settings button, and the file options step with speakers and language" width="640" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/start-dark.png" />
+  <img src="docs/images/start-light.png" alt="The start of the page: the header with Transcribe, Translate and Pseudonymize, and the two drop zones for recordings and documents" width="640" />
+</picture>
 
 **2. Review and download.** Each file shows live progress, then **Open
 transcript** takes you to a full-page editor: the transcript as one
@@ -104,17 +119,27 @@ per sentence (each with its own speaker and time; the Word download follows
 it). **Translate** turns the corrected transcript into another language,
 **Undo** brings the original back, and translating again into a third
 language starts from the original, not from the earlier translation.
-**Pseudonymize** replaces names, places, organisations, email addresses,
-phone numbers, IBANs and Dutch postcodes with placeholders like
-`[PERSON 1]`, the same one every time, in the lines, the speaker names and
-the original-language copy. The placeholders are highlighted for review,
-and a list of what was replaced is shown until you leave the page (it is
-never saved). Type names the model should always catch (participants,
-organisations) under **Always replace these**. **Download the key** saves
-that list as CSV, to keep apart from the transcripts as your data
-management plan requires; **Load a key** with the next interview so the
-same person keeps the same placeholder. The model misses some names, so this is pseudonymizing, not
-anonymizing: read the whole text before you share it. Pseudonymize after
+**Pseudonymize** opens a short flow. **1 Replace**: one button replaces names,
+places, organisations, email addresses, phone numbers, IBANs and Dutch
+postcodes with placeholders like `[PERSON 1]`, the same one every time, in
+the lines, the speaker names and the original-language copy. Under
+*Optional*, type names the model should always catch (participants,
+organisations) and **Load a key** from an earlier interview so the same
+person keeps the same placeholder. **2 Review**: the placeholders are
+highlighted. The model misses some names, so this is pseudonymizing, not
+anonymizing: read the whole text before you share it. **3 Keep the key**:
+the key links each placeholder to the real name, which makes it personal
+data, so store it apart from the transcripts as your data management plan
+requires. It lives only in the tab (it is never saved in the browser), so
+**Download the key** before you leave. Every download of a pseudonymized
+transcript also gets the key as an extra file named after it, for example
+`interview_transcript_pseudonymize_key.csv`; untick **Add the key to
+downloads** in the Download menu when you share the transcript. The menu also
+has a **Key** entry for the key alone. A transcript reopened in a later
+session keeps its placeholders but not the key.
+
+<img src="docs/images/pseudonymize.png" alt="The editor with Pseudonymize open: names and places in the transcript replaced by highlighted placeholders such as [PERSON 1]" width="720" />
+ Pseudonymize after
 translating, so the translation model never sees the placeholders. Rename "Speaker 1" to "Interviewer" in the side panel, fix a
 misheard name with **Find** (Ctrl+F): every match is highlighted, **Enter**
 and **Shift+Enter** (or the arrows) step through them, and **Replace** or
@@ -162,14 +187,14 @@ this up on one page.
 
 What stays on your computer: finished transcripts and your edits are kept in
 this browser (IndexedDB, unencrypted), so they are still there after a reload.
-On a shared computer, turn off **⚙️ Settings → Keep finished transcripts in
+On a shared computer, turn off **Settings → Keep finished transcripts in
 this browser**: that deletes the kept ones, and new ones then live only in
 the tab. Your
 recordings are never stored; to play a reopened transcript, add the
 recording again. Files still waiting or running are lost on reload, and the
 page asks before it closes with any in the list. **Remove** on a file, or
 **Clear finished files**, deletes its transcript from the browser, and
-**⚙️ Settings → Delete downloads** frees the space the cached engines and
+**Settings → Delete downloads** frees the space the cached engines and
 models take.
 
 ## Choosing a model
@@ -342,7 +367,7 @@ a bit on top.
 <summary><strong>Can it use my GPU?</strong></summary>
 
 Yes, and by default it does so on its own. With
-**Model** left at *Automatic* and **Run on** at *Automatic* in ⚙️ Settings, the app
+**Model** left at *Automatic* and **Run on** at *Automatic* in Settings, the app
 checks your device and picks Standard on the graphics card when there is a
 usable one, Standard on the processor with 4+ cores, and Fast below that. If
 the graphics card fails, the file finishes on the processor. With the language set to one of Parakeet's 25, Automatic picks Parakeet on the processor instead (see Choosing a model). Automatic never
@@ -423,7 +448,7 @@ remove a speaker to fold its lines into another.
 <details>
 <summary><strong>How do I clear the downloaded engines?</strong></summary>
 
-**⚙️ Settings → Delete downloads** shows how much space they take and
+**Settings → Delete downloads** shows how much space they take and
 deletes them; the next file downloads what it needs again. Saved
 transcripts are not touched. Old engine versions are cleaned up
 automatically when the app updates.

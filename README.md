@@ -43,10 +43,12 @@ runs the same way, with Meta's [NLLB-200](https://huggingface.co/facebook/nllb-2
 | | |
 | --- | --- |
 | 🎙️ **Transcription** | Whisper in three sizes, in about 100 languages |
-| 🌐 **Translation** | From and to any of 97 languages with NLLB-200, after transcription, in the browser |
+| 🌐 **Translation** | From and to any of 97 languages with NLLB-200, in the editor once the transcript is corrected, in the browser |
 | 🖥️ **Graphics card** | Runs Whisper and the translation on WebGPU when your device has a usable GPU, several times faster |
 | 👥 **Speaker detection** | Finds who spoke when, automatically or for a fixed number of speakers |
 | ▶️ **Listen along** | Built-in player; click any timestamp to play from there, and the line being played is highlighted |
+| 🕶️ **Pseudonymizing** | Replaces names, places, organisations and contact details with placeholders like [PERSON 1], in the browser |
+| 📄 **Documents** | Opens Word, PDF (with a text layer), txt, Markdown and csv files in the editor to translate or pseudonymize them |
 | ✏️ **Editing** | Rename speakers, reassign a sentence, fix wording, split or merge lines, find & replace, one line per speaker turn or per sentence |
 | 📄 **Export** | CSV, JSON, SRT subtitles and Word (DOCX) |
 | 📦 **Batch queue** | Drop several files at once; on a graphics card the next files detect speakers while one transcribes |
@@ -62,7 +64,13 @@ The page walks you through two numbered steps.
 **1. Add your files.** Drag audio or video onto the drop zone, or click to
 choose. Anything your browser can play works (MP3, WAV, M4A, MP4, WebM, ...).
 Each file then waits in a list with its length, a rough time estimate, and its own model,
-speaker count, language and translation language, starting from the values set above the list.
+speaker count and language, starting from the values set above the list.
+Text documents (Word `.docx`, PDF, `.txt`, `.md`, `.csv`, `.tsv`) skip the
+list: they open straight away as a document, without player, speakers or
+times, so you can edit, translate or pseudonymize them and download Word or
+plain text. A PDF needs real text in it: scanned PDFs would need text
+recognition (OCR), which the app doesn't do. A csv row becomes one
+paragraph with its cells joined by ` | `.
 The model starts on *Automatic*, which picks the best one for your device.
 Leaving speakers at 0 means "detect automatically". If you know how many
 people speak, enter it: speaker labels come out much more accurate,
@@ -71,7 +79,7 @@ many speakers. Press **Start transcribing** when the list is right. Your
 default model is remembered in your browser; light/dark appearance and the
 processor or graphics card choice live under **⚙️ Settings** at the top right.
 
-<img src="docs/images/start.png" alt="The start of the page: the Settings button, and the file options step with speakers, language and a translate toggle" width="640" />
+<img src="docs/images/start.png" alt="The start of the page: the Settings button, and the file options step with speakers and language" width="640" />
 
 **2. Review and download.** Each file shows live progress, then **Open
 transcript** takes you to a full-page editor: the transcript as one
@@ -83,8 +91,17 @@ while typing. Every line is editable in place, like a word processor:
 above, **Alt+1-9** gives it to another speaker, and **Ctrl+Z** undoes any
 of it. **Lines** switches between one line per speaker turn and one line
 per sentence (each with its own speaker and time; the Word download follows
-it). **Translate** turns the transcript into another language and **Undo**
-brings the original back. Rename "Speaker 1" to "Interviewer" in the side panel, fix a
+it). **Translate** turns the corrected transcript into another language,
+**Undo** brings the original back, and translating again into a third
+language starts from the original, not from the earlier translation.
+**Pseudonymize** replaces names, places, organisations, email addresses,
+phone numbers, IBANs and Dutch postcodes with placeholders like
+`[PERSON 1]`, the same one every time, in the lines, the speaker names and
+the original-language copy. The placeholders are highlighted for review,
+and a list of what was replaced is shown until you leave the page (it is
+never saved). The model misses some names, so this is pseudonymizing, not
+anonymizing: read the whole text before you share it. Pseudonymize after
+translating, so the translation model never sees the placeholders. Rename "Speaker 1" to "Interviewer" in the side panel, fix a
 misheard name with **Find** (Ctrl+F): every match is highlighted, **Enter**
 and **Shift+Enter** (or the arrows) step through them, and **Replace** or
 **Replace all** fixes them. Then
@@ -199,14 +216,27 @@ roughly 320 MB in total. After that it is cached.
 
 Translation uses Meta's
 [NLLB-200 distilled 600M](https://huggingface.co/Xenova/nllb-200-distilled-600M)
-through Transformers.js, only when you ask for a translation. The app
-transcribes in the spoken language first, then translates the text, which is
+through Transformers.js, only when you press **Translate** in the editor.
+You correct the transcript in the spoken language first, then translate the
+text, which is
 far better than Whisper's own translate mode and works between any two of 97
 languages, not only into English. It follows the **Run on** setting: on a
 graphics card with fp16 support it's about 1.25 GB (`q4f16`), on the
 processor about 900 MB (`q8`). If the graphics card fails, it falls back to
 the processor. No smaller browser model we tried matched it for
 any-to-any translation.
+
+### Name recognition model
+
+**Pseudonymize** uses
+[bert-base-multilingual-cased-ner-hrl](https://huggingface.co/Davlan/bert-base-multilingual-cased-ner-hrl)
+by Davlan (AFL-3.0), as the Transformers.js export
+[Xenova/bert-base-multilingual-cased-ner-hrl](https://huggingface.co/Xenova/bert-base-multilingual-cased-ner-hrl),
+8-bit, about 180 MB, on the processor. It finds people, places and
+organisations and was trained on news in Arabic, Chinese, Dutch, English,
+French, German, Italian, Latvian, Portuguese and Spanish; in other languages
+it finds fewer. Email addresses, phone numbers, IBANs and Dutch postcodes
+are found with patterns instead.
 
 ## FAQ
 
@@ -322,15 +352,16 @@ anything you need to keep.
 Everything Whisper supports (about 100 languages). Leave the language on
 *Detect automatically*, or pick one if detection guesses wrong.
 
-To translate, set **Translate to** before you start. The app always
-transcribes in the spoken language first, then translates the text with
+To translate, open the transcript, correct it, and press **Translate** in the
+editor. Translating the corrected text avoids carrying Whisper's mistakes
+into the translation. It uses
 Meta's NLLB-200 model, which is far better than Whisper's own built-in
 translation and isn't limited to English. It runs where Whisper runs, per
 the graphics card setting: on a graphics card it's a one-time download of
 about 1.25 GB, on the processor about 900 MB. Either way it runs in the
-browser, so the text never leaves your computer. In the transcript, **Undo** brings back the
-original, and **Translate** turns it into another language, from and to
-whichever languages you pick. Latin, Breton and Hawaiian can be transcribed
+browser, so the text never leaves your computer. **Undo** brings back the
+original, and translating again into another language starts from the
+original. Latin, Breton and Hawaiian can be transcribed
 but not translated.
 </details>
 
@@ -387,8 +418,9 @@ flowchart LR
   D --> W[whisper.cpp worker<br/>what was said]
   S --> M[merge.js<br/>max time overlap]
   W --> M
-  M --> T[translate worker<br/>NLLB-200, optional]
-  T --> E[Editor + exports<br/>CSV · JSON · SRT · DOCX]
+  M --> E[Editor + exports<br/>CSV · JSON · SRT · DOCX]
+  E <--> T[translate worker<br/>NLLB-200, optional]
+  E <--> P[pseudonymize worker<br/>names, places, orgs]
   E --> K[saved.js<br/>IndexedDB]
 ```
 
@@ -400,8 +432,11 @@ flowchart LR
   instead, when the graphics card is used; on failure the file finishes on
   `whisper-worker.js`.
 - `engines/sherpa-worker.js` runs sherpa-onnx diarization at 16 kHz.
-- `engines/translate-worker.js` translates the finished lines with
+- `engines/translate-worker.js` translates the edited lines with
   NLLB-200 on WebGPU or WASM.
+- `engines/pseudonymize-worker.js` finds names, places and organisations
+  with a multilingual BERT recognition model on WASM; `shared.js`
+  `pseudonymize` adds the patterns and swaps in the placeholders.
 - `merge.js` gives each transcript segment to the speaker that overlaps it
   most, splits segments that straddle a speaker change, and numbers
   speakers by first appearance.
@@ -422,7 +457,7 @@ See `docs/superpowers/specs/` for the full design.
 | Path | What's there |
 | --- | --- |
 | `index.html`, `styles.css`, `app.js` | The page, file queue and rendering |
-| `engines/` | The worker wrappers (whisper.cpp, WebGPU, sherpa-onnx, translation), cached-fetch helper, engine manifest |
+| `engines/` | The worker wrappers (whisper.cpp, WebGPU, sherpa-onnx, translation, name recognition), cached-fetch helper, engine manifest |
 | `merge.js`, `shared.js` | Speaker/transcript merge logic, formatting helpers, language codes |
 | `saved.js` | Saved transcripts in IndexedDB |
 | `coi-serviceworker.js`, `manifest.webmanifest` | Cross-origin isolation, offline cache, install |
@@ -452,6 +487,9 @@ Built on:
   for the graphics card engine and translation
 - Meta's [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M)
   (CC-BY-NC-4.0) for translation
+- Davlan's [bert-base-multilingual-cased-ner-hrl](https://huggingface.co/Davlan/bert-base-multilingual-cased-ner-hrl)
+  (AFL-3.0) for pseudonymizing
+- [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0) for reading PDFs
 - [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (MIT) for
   cross-origin isolation
 

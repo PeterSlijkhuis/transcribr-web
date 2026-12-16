@@ -14,6 +14,12 @@ Whisper models are by OpenAI (https://github.com/openai/whisper, MIT License).
 Translation loads Meta's NLLB-200 distilled 600M
 (https://huggingface.co/facebook/nllb-200-distilled-600M, CC-BY-NC-4.0) as the
 Transformers.js export Xenova/nllb-200-distilled-600M, at runtime.
+Pseudonymizing loads Davlan's bert-base-multilingual-cased-ner-hrl
+(https://huggingface.co/Davlan/bert-base-multilingual-cased-ner-hrl, Academic
+Free License 3.0) as the Transformers.js export
+Xenova/bert-base-multilingual-cased-ner-hrl, at runtime.
+Opening a PDF loads Mozilla's **pdf.js** (https://github.com/mozilla/pdf.js,
+Apache License 2.0, npm package pdfjs-dist) from jsDelivr at runtime.
 
 The University of Twente and BMS Lab logos in `logos/` are the property of
 their owners and are not covered by this project's licences.

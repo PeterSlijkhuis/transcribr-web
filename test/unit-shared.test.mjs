@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fmtClock, toTurns, speakerCount, renameSpeakers, timeLeft, estimate, NLLB_CODES, collapseRepeats } from "../shared.js";
+import { fmtClock, toTurns, speakerCount, renameSpeakers, timeLeft, estimate, NLLB_CODES, collapseRepeats, nerEntities, pseudonymize, PLACEHOLDER_RE } from "../shared.js";
 
 test("fmtClock formats mm:ss", () => {
   assert.equal(fmtClock(65), "01:05");
@@ -65,4 +65,27 @@ test("collapseRepeats keeps one copy of a looping phrase and leaves normal text 
   assert.equal(collapseRepeats("Ixo. Ixo. Ixo. Ixo"), "Ixo");
   assert.equal(collapseRepeats("Hallo wereld."), "Hallo wereld.");
   assert.equal(collapseRepeats("How are you, how are you, how are you?"), "How are you?");
+});
+
+test("nerEntities joins word pieces and B/I tags into whole words", () => {
+  const text = "Ik sprak Jan de Vries en Peters in Enschede.";
+  const tokens = [
+    { entity: "B-PER", index: 3, word: "Jan" }, { entity: "I-PER", index: 4, word: "de" }, { entity: "I-PER", index: 5, word: "V" }, { entity: "I-PER", index: 6, word: "##ries" },
+    { entity: "B-PER", index: 8, word: "Peter" },
+    { entity: "B-LOC", index: 11, word: "En" }, { entity: "B-LOC", index: 12, word: "##schede" },
+    { entity: "B-DATE", index: 14, word: "maandag" },
+  ];
+  assert.deepEqual(nerEntities(text, tokens), [
+    { type: "PERSON", text: "Jan de Vries" }, { type: "PERSON", text: "Peters" }, { type: "PLACE", text: "Enschede" },
+  ]);
+});
+
+test("pseudonymize replaces entities and patterns consistently", () => {
+  const texts = ["Jan de Vries woont in 7522 NB Enschede.", "Mail jan@ut.nl of bel 06-12345678, IBAN NL91 ABNA 0417 1643 00. Groet, jan de vries en Jan."];
+  const { texts: out, key } = pseudonymize(texts, [[{ type: "PERSON", text: "Jan de Vries" }, { type: "PLACE", text: "Enschede" }], [{ type: "PERSON", text: "Jan" }]]);
+  assert.equal(out[0], "[PERSON 1] woont in [POSTCODE 1] [PLACE 1].");
+  assert.equal(out[1], "Mail [EMAIL 1] of bel [PHONE 1], IBAN [IBAN 1]. Groet, [PERSON 1] en [PERSON 2].");
+  // The same key carries the numbering into another text.
+  assert.equal(pseudonymize(["Jan belde."], [], key).texts[0], "[PERSON 2] belde.");
+  assert.equal(out.join(" ").match(PLACEHOLDER_RE).length, 8);
 });

@@ -156,6 +156,43 @@ body {
   max-width: 36rem;
   color: rgba(255, 255, 255, 0.88);
 }
+.hero-steps {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: hero-step;
+}
+.hero-steps li {
+  counter-increment: hero-step;
+  padding: 0.8rem 0.95rem;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.hero-steps strong {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+.hero-steps strong::before {
+  content: counter(hero-step) ". ";
+  opacity: 0.7;
+}
+.hero-steps .nowrap { display: inline; margin: 0; white-space: nowrap; }
+.hero-steps span {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.88);
+}
+@media (max-width: 640px) {
+  .hero-steps { grid-template-columns: 1fr; }
+}
 .privacy-badge {
   position: relative;
   z-index: 1;

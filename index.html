@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Transcription and speaker diarization that runs entirely in your browser. No server, no upload, nothing leaves your machine." />
+  <meta name="description" content="Transcribe, translate and pseudonymize interviews entirely in your browser. No server, no upload, nothing leaves your machine." />
   <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)" />
   <title>Transcribr</title>
@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" href="logos/icon-192.png" />
   <link rel="apple-touch-icon" href="logos/apple-touch-icon.png" />
-  <!-- Theme: "system" follows the OS; the choice is remembered per browser.
+  <!-- Theme: light unless changed in Settings ("system" follows the OS); the choice is remembered per browser.
        Inline and in <head> so the page never flashes the wrong theme. -->
   <script>
     function setTheme(pref) {
@@ -22,7 +22,7 @@
       applyTheme();
     }
     function themePref() {
-      try { return localStorage.getItem("theme") || "system"; } catch (e) { return "system"; }
+      try { return localStorage.getItem("theme") || "light"; } catch (e) { return "light"; }
     }
     function applyTheme() {
       const pref = themePref();
@@ -36,10 +36,15 @@
 <body>
   <header class="hero">
     <button type="button" id="settings-open" class="settings-open" aria-haspopup="dialog">&#9881;&#65039; Settings</button>
-    <p class="hero-eyebrow">&#127897;&#65039; Speech to text, speakers included</p>
+    <p class="hero-eyebrow">For interviews, focus groups and meetings</p>
     <h1>Transcribr</h1>
-    <p class="subtitle">Transcription with speaker detection, entirely in your browser. Nothing you pick leaves your computer. Desktop Chrome, Edge, Firefox or Safari.</p>
-    <p class="privacy-badge">&#128274; 100% local: your audio is never uploaded. Only the transcription engine itself (not your files) is downloaded, once, from Hugging Face.</p>
+    <p class="subtitle">Transcribe, translate and pseudonymize recordings and documents, entirely in your browser. Desktop Chrome, Edge, Firefox or Safari.</p>
+    <ol class="hero-steps">
+      <li><strong>Transcribe</strong><span>Speech to text with speakers and word timings, in 99 languages.</span></li>
+      <li><strong>Translate</strong><span>The finished transcript into any of 200 languages, sentence by sentence.</span></li>
+      <li><strong>Pseudonymize</strong><span>Names, places, e-mail addresses and phone numbers become placeholders like <span class="nowrap">[PERSON 1]</span>.</span></li>
+    </ol>
+    <p class="privacy-badge">&#128274; 100% local: your recordings and texts are never uploaded. Only the engines and models (not your files) are downloaded, once, and kept in your browser.</p>
   </header>
 
   <div id="compat-banner" class="banner banner-error" hidden></div>

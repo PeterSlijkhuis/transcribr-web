@@ -967,6 +967,246 @@ input[type="checkbox"] {
 #pseudo-progress {
   width: 8rem;
 }
+/* The Pseudonymize panel: a short numbered flow (Replace, Review, Keep the
+   key); the last two appear once names have been replaced. */
+#pseudo-bar.pseudo-panel {
+  display: block;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 0.9rem 1.25rem 1rem;
+  text-align: left;
+}
+.pseudo-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.pseudo-head > div {
+  flex: 1;
+}
+.pseudo-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+/* Once names are replaced the panel is about the result: drop the intro. */
+.pseudo-panel:has(#pseudo-review:not([hidden])) .pseudo-sub {
+  display: none;
+}
+.pseudo-sub {
+  margin: 0.15rem 0 0;
+  max-width: 46rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+#pseudo-bar .pseudo-warn {
+  margin: 0.7rem 0 0;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius-sm);
+  background: var(--warn-tint);
+  color: var(--warn-ink);
+  font-size: 0.85rem;
+}
+.pseudo-steps {
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: pseudo-step;
+}
+.pseudo-steps > li {
+  counter-increment: pseudo-step;
+  position: relative;
+  padding: 0 0 0.8rem 2rem;
+}
+.pseudo-steps > li::before {
+  content: counter(pseudo-step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.pseudo-step-title {
+  display: block;
+  margin-bottom: 0.35rem;
+  line-height: 1.4rem;
+}
+.pseudo-steps p {
+  margin: 0 0 0.5rem;
+  max-width: 46rem;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+.pseudo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.pseudo-more {
+  margin-top: 0.55rem;
+  font-size: 0.85rem;
+}
+.pseudo-more summary {
+  cursor: pointer;
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+.pseudo-more label:not(.btn) {
+  display: block;
+  margin: 0.5rem 0 0.25rem;
+  color: var(--muted);
+}
+.pseudo-more textarea {
+  width: 100%;
+  max-width: 46rem;
+  font: inherit;
+  resize: vertical;
+}
+.pseudo-more p {
+  margin: 0.5rem 0 0;
+}
+.pseudo-key {
+  font-size: 0.85rem;
+}
+.pseudo-key ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+  max-height: 8rem;
+  overflow: auto;
+}
+.menu-check {
+  display: block;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.7rem 0.25rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 0.82rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.editor-body {
+  flex: 1 1 0;
+}
+/* An opened document: just the text, no speakers, times or player. */
+.editor.doc .editor-side,
+.editor.doc .seg-gutter,
+.editor.doc .editor-player,
+.editor.doc .lines-pick {
+  display: none;
+}
+.editor.doc .editor-body,
+.editor.doc .seg {
+  grid-template-columns: 1fr;
+}
+.editor.doc .seg {
+  margin-top: 0.9rem;
+}
+.editor.doc .seg:first-child {
+  margin-top: 0;
+}
+.editor::backdrop {
+  background: var(--bg);
+}
+.editor-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 1.25rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.editor-title {
+  flex: 1;
+  min-width: 0;
+}
+.editor-title h2 {
+  margin: 0;
+  font-size: 1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor-title p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.editor-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.editor-tools .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+.find-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1.25rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.find-bar input,
+.speaker-item input {
+  font: inherit;
+  padding: 0.3rem 0.7rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.find-bar input {
+  width: 12rem;
+}
+.find-group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+#find-count {
+  color: var(--muted);
+  min-width: 5.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.btn-icon {
+  min-width: 2rem;
+  padding-inline: 0.5rem;
+}
+.find-case {
+  font-weight: 450;
+  font-size: 0.85rem;
+  margin-left: 0.3rem;
+}
+.find-bar .find-case input {
+  width: auto;
+}
+#find-close,
+#translate-close,
+#pseudo-close {
+  margin-left: auto;
+}
+#translate-status,
+#pseudo-status {
+  color: var(--muted);
+}
+#translate-progress,
+#pseudo-progress {
+  width: 8rem;
+}
 #pseudo-bar .pseudo-hint,
 #pseudo-bar .pseudo-key,
 #pseudo-bar .pseudo-own {

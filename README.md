@@ -119,17 +119,24 @@ per sentence (each with its own speaker and time; the Word download follows
 it). **Translate** turns the corrected transcript into another language,
 **Undo** brings the original back, and translating again into a third
 language starts from the original, not from the earlier translation.
-**Pseudonymize** replaces names, places, organisations, email addresses,
-phone numbers, IBANs and Dutch postcodes with placeholders like
-`[PERSON 1]`, the same one every time, in the lines, the speaker names and
-the original-language copy. The placeholders are highlighted for review,
-and a list of what was replaced is shown until you leave the page (it is
-never saved). Type names the model should always catch (participants,
-organisations) under **Always replace these**. **Download the key** saves
-that list as CSV, to keep apart from the transcripts as your data
-management plan requires; **Load a key** with the next interview so the
-same person keeps the same placeholder. The model misses some names, so this is pseudonymizing, not
-anonymizing: read the whole text before you share it.
+**Pseudonymize** opens a short flow. **1 Replace**: one button replaces names,
+places, organisations, email addresses, phone numbers, IBANs and Dutch
+postcodes with placeholders like `[PERSON 1]`, the same one every time, in
+the lines, the speaker names and the original-language copy. Under
+*Optional*, type names the model should always catch (participants,
+organisations) and **Load a key** from an earlier interview so the same
+person keeps the same placeholder. **2 Review**: the placeholders are
+highlighted. The model misses some names, so this is pseudonymizing, not
+anonymizing: read the whole text before you share it. **3 Keep the key**:
+the key links each placeholder to the real name, which makes it personal
+data, so store it apart from the transcripts as your data management plan
+requires. It lives only in the tab (it is never saved in the browser), so
+**Download the key** before you leave. Every download of a pseudonymized
+transcript also gets the key as an extra file named after it, for example
+`interview_transcript_pseudonymize_key.csv`; untick **Add the key to
+downloads** in the Download menu when you share the transcript. The menu also
+has a **Key** entry for the key alone. A transcript reopened in a later
+session keeps its placeholders but not the key.
 
 <img src="docs/images/pseudonymize.png" alt="The editor with Pseudonymize open: names and places in the transcript replaced by highlighted placeholders such as [PERSON 1]" width="720" />
  Pseudonymize after

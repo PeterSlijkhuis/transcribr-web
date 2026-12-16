@@ -216,25 +216,44 @@
       </div>
       <button type="button" id="translate-close" class="btn btn-sm btn-ghost btn-icon" aria-label="Close translate" title="Close">&#10005;</button>
     </div>
-    <div id="pseudo-bar" class="find-bar" hidden>
-      <div class="find-group">
-        <button type="button" id="pseudo-run" class="btn btn-sm">Replace names and details</button>
-        <span id="pseudo-status" aria-live="polite"></span>
-        <progress id="pseudo-progress" hidden></progress>
+    <div id="pseudo-bar" class="find-bar pseudo-panel" hidden>
+      <div class="pseudo-head">
+        <div>
+          <h3>Pseudonymize</h3>
+          <p class="pseudo-sub">Replaces names, places, organisations, email addresses, phone numbers, IBANs and Dutch postcodes with placeholders like [PERSON 1]. It runs in your browser (a one-time 180 MB download).</p>
+        </div>
+        <button type="button" id="pseudo-close" class="btn btn-sm btn-ghost btn-icon" aria-label="Close pseudonymize" title="Close">&#10005;</button>
       </div>
-      <button type="button" id="pseudo-close" class="btn btn-sm btn-ghost btn-icon" aria-label="Close pseudonymize" title="Close">&#10005;</button>
-      <p class="hint pseudo-hint">Replaces names, places, organisations, email addresses, phone numbers, IBANs and Dutch postcodes with placeholders like [PERSON 1], the same one every time. It runs in your browser (a one-time 180 MB download). The model misses some names, so this is pseudonymizing, not anonymizing: read the whole text before you share it. Placeholders are highlighted, and Undo brings the names back.</p>
-      <p id="pseudo-lang" class="pseudo-hint pseudo-warn" hidden><span></span> <button type="button" class="btn btn-sm btn-ghost">Translate to English first</button></p>
-      <div class="pseudo-own">
-        <label for="pseudo-names">Always replace these (one per line; <code>PLACE: Enschede</code> for a place or organisation). Kept only until you close the tab.</label>
-        <textarea id="pseudo-names" rows="2" placeholder="Jan de Vries&#10;ORGANISATION: Medisch Spectrum Twente"></textarea>
-      </div>
-      <p class="pseudo-hint">
-        <label class="btn btn-sm btn-ghost">Load a key <input type="file" id="pseudo-key-load" accept=".csv,text/csv" hidden /></label>
-        <button type="button" id="pseudo-key-save" class="btn btn-sm btn-ghost" hidden>Download the key <small>.csv</small></button>
-        <span class="hint">The key links each placeholder to the real name. It is personal data: store it apart from the transcripts, as your data management plan says. Load it for the next interview so the same person keeps the same placeholder.</span>
-      </p>
-      <details id="pseudo-key" class="pseudo-key" hidden><summary></summary><ul></ul></details>
+      <p id="pseudo-lang" class="pseudo-warn" hidden><span></span> <button type="button" class="btn btn-sm btn-ghost">Translate to English first</button></p>
+      <ol class="pseudo-steps">
+        <li>
+          <strong class="pseudo-step-title">Replace</strong>
+          <div class="pseudo-row">
+            <button type="button" id="pseudo-run" class="btn btn-sm">Replace names and details</button>
+            <span id="pseudo-status" aria-live="polite"></span>
+            <progress id="pseudo-progress" hidden></progress>
+          </div>
+          <details class="pseudo-more">
+            <summary>Optional: add names the model might miss, or reuse a key</summary>
+            <label for="pseudo-names">Always replace these, one per line (<code>PLACE: Enschede</code> for a place or organisation). Kept only until you close the tab.</label>
+            <textarea id="pseudo-names" rows="2" placeholder="Jan de Vries&#10;ORGANISATION: Medisch Spectrum Twente"></textarea>
+            <p>
+              <label class="btn btn-sm btn-ghost">Load a key <input type="file" id="pseudo-key-load" accept=".csv,text/csv" hidden /></label>
+              <span class="hint">From an earlier interview, so the same person keeps the same placeholder.</span>
+            </p>
+          </details>
+        </li>
+        <li id="pseudo-review" hidden>
+          <strong class="pseudo-step-title">Review</strong>
+          <p>The placeholders are highlighted in the transcript. The model misses some names, so read the whole text before you share it. Undo brings the names back.</p>
+        </li>
+        <li id="pseudo-keystep" hidden>
+          <strong class="pseudo-step-title">Keep the key</strong>
+          <p>The key links each placeholder to the real name. It is personal data: store it apart from the transcripts. It exists only in this tab, so download it before you leave.</p>
+          <p><button type="button" id="pseudo-key-save" class="btn btn-sm">Download the key <small>.csv</small></button> <span class="hint">Every download of this transcript also gets it as an extra <code>_pseudonymize_key.csv</code> file. Untick that in the Download menu when you share the transcript.</span></p>
+          <details id="pseudo-key" class="pseudo-key"><summary></summary><ul></ul></details>
+        </li>
+      </ol>
     </div>
     <div class="editor-body">
       <aside class="editor-side">

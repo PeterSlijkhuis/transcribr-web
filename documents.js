@@ -29,10 +29,14 @@ export function textParagraphs(text) {
   return blocks.map((s) => s.trim()).filter(Boolean);
 }
 
-/// CSV or TSV: one paragraph per row, cells joined with " | ". The
-/// separator (comma, semicolon as in Dutch Excel, or tab) is the one the
-/// first line uses most.
+/// CSV or TSV: one paragraph per row, cells joined with " | ".
 export function csvRows(text) {
+  return csvCells(text).map((r) => r.map((c) => c.replace(/\s+/g, " ").trim()).filter(Boolean).join(" | ")).filter(Boolean);
+}
+
+/// CSV or TSV -> rows of cells, quotes undone. The separator (comma,
+/// semicolon as in Dutch Excel, or tab) is the one the first line uses most.
+export function csvCells(text) {
   const first = text.split("\n", 1)[0];
   const sep = [",", ";", "\t"].map((s) => [s, first.split(s).length]).sort((a, b) => b[1] - a[1])[0][0];
   const rows = [];
@@ -59,7 +63,7 @@ export function csvRows(text) {
   }
   row.push(cell);
   rows.push(row);
-  return rows.map((r) => r.map((c) => c.replace(/\s+/g, " ").trim()).filter(Boolean).join(" | ")).filter(Boolean);
+  return rows;
 }
 
 /// word/document.xml -> paragraph texts (tables give one per cell).

@@ -59,6 +59,11 @@ jobs:
       - name: Fetch the Silero skip-silence model (for the test harness)
         run: curl -fsSL --retry 3 --retry-all-errors -o engines-build/whisper/dist/models/ggml-silero-v5.1.2.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin
 
+      - name: Fetch the Parakeet v3 model (for the test harness only, not published)
+        run: |
+          mkdir -p engines-build/whisper/test-models
+          curl -fsSL --retry 3 --retry-all-errors -o engines-build/whisper/test-models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin https://huggingface.co/ggml-org/parakeet-GGUF/resolve/main/ggml-parakeet-tdt-0.6b-v3-q8_0.bin
+
       - name: Test whisper.wasm
         run: |
           cd engines-build/whisper && npm install && npx playwright install --with-deps chromium && cd ../..

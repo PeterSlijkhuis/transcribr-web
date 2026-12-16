@@ -156,6 +156,43 @@ body {
   max-width: 36rem;
   color: rgba(255, 255, 255, 0.88);
 }
+.hero-steps {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: hero-step;
+}
+.hero-steps li {
+  counter-increment: hero-step;
+  padding: 0.8rem 0.95rem;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.hero-steps strong {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+.hero-steps strong::before {
+  content: counter(hero-step) ". ";
+  opacity: 0.7;
+}
+.hero-steps .nowrap { display: inline; margin: 0; white-space: nowrap; }
+.hero-steps span {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.88);
+}
+@media (max-width: 640px) {
+  .hero-steps { grid-template-columns: 1fr; }
+}
 .privacy-badge {
   position: relative;
   z-index: 1;
@@ -464,12 +501,14 @@ input[type="checkbox"] {
 .settings-open:focus-visible {
   background: rgba(255, 255, 255, 0.28);
 }
-.model-guide {
+.model-guide,
+.prompt-box {
   margin-top: 0.6rem;
   font-size: 0.85rem;
   color: var(--ink-2);
 }
-.model-guide summary {
+.model-guide summary,
+.prompt-box summary {
   cursor: pointer;
   font-weight: 600;
   color: var(--brand-ink);
@@ -837,9 +876,21 @@ input[type="checkbox"] {
   width: 8rem;
 }
 #pseudo-bar .pseudo-hint,
-#pseudo-bar .pseudo-key {
+#pseudo-bar .pseudo-key,
+#pseudo-bar .pseudo-own {
   flex: 1 1 100%;
   margin: 0;
+}
+.pseudo-own label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+.pseudo-own textarea {
+  width: 100%;
+  font: inherit;
+  resize: vertical;
 }
 #pseudo-bar .pseudo-warn {
   color: var(--ink);
@@ -1072,6 +1123,11 @@ input[type="checkbox"] {
   background: rgba(250, 204, 21, 0.4);
   border-radius: 2px;
 }
+.seg-marks mark.unsure {
+  background: none;
+  text-decoration: underline wavy rgba(239, 68, 68, 0.75);
+  text-underline-offset: 3px;
+}
 .seg-marks mark.pseudo {
   background: rgba(56, 189, 248, 0.3);
 }
@@ -1268,3 +1324,46 @@ input[type="checkbox"] {
 }
 .staged-field input { width: 4rem; }
 .staged-field select { max-width: 11rem; }
+
+.field-wide {
+  grid-column: 1 / -1;
+}
+.field-wide textarea {
+  width: 100%;
+  font: inherit;
+  resize: vertical;
+}
+
+/* Set-language-and-speakers advice above the options and in each file row. */
+.advice {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--warn-line);
+  border-radius: 12px;
+  background: var(--warn-tint);
+  color: var(--warn-ink);
+  font-size: 0.9rem;
+}
+.staged-advice { color: var(--warn-ink); font-weight: 600; }
+.staged-advice:empty { display: none; }
+
+/* Step 1: settings for all files, then the per-file list. */
+.settings-group {
+  margin: 1.25rem 0 0;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.settings-group legend,
+.settings-group .group-title {
+  margin: 0;
+  padding: 0 0.4rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.settings-group .group-title { padding: 0; }
+.settings-group .group-hint { margin: 0.25rem 0 0.75rem; }
+
+.prompt-box .field { margin-top: 0.5rem; }

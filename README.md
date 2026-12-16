@@ -50,7 +50,7 @@ runs the same way, with Meta's [NLLB-200](https://huggingface.co/facebook/nllb-2
 | 🕶️ **Pseudonymizing** | Replaces names, places, organisations and contact details with placeholders like [PERSON 1], in the browser |
 | 📄 **Documents** | Opens Word, PDF (with a text layer), txt, Markdown and csv files in the editor to translate or pseudonymize them |
 | ✏️ **Editing** | Rename speakers, reassign a sentence, fix wording, split or merge lines, find & replace, one line per speaker turn or per sentence |
-| 📄 **Export** | CSV, JSON, SRT subtitles and Word (DOCX) |
+| 📄 **Export** | Word (DOCX), CSV, JSON, SRT subtitles, NVivo and MAXQDA, each with an APA-style methods paragraph and references naming every model used |
 | 📦 **Batch queue** | Drop several files at once; on a graphics card the next files detect speakers while one transcribes |
 | 🔒 **Private** | No backend, no analytics, no upload |
 | 💾 **Kept** | Finished transcripts and your edits stay in this browser between visits; recordings are never stored |
@@ -72,10 +72,19 @@ plain text. A PDF needs real text in it: scanned PDFs would need text
 recognition (OCR), which the app doesn't do. A csv row becomes one
 paragraph with its cells joined by ` | `.
 The model starts on *Automatic*, which picks the best one for your device.
-Leaving speakers at 0 means "detect automatically". If you know how many
-people speak, enter it: speaker labels come out much more accurate,
-especially in busy conversations where automatic detection can find too
-many speakers. Press **Start transcribing** when the list is right. Your
+
+> **Set the language and the number of speakers.** Transcribr works best
+> when you tell it both. "Detect automatically" is a fallback: language
+> detection listens to the first seconds and can guess wrong (accents,
+> code-switching, a quiet start), and only a set language lets *Automatic*
+> choose Parakeet, the most accurate model for 25 European languages.
+> Speaker detection with the count at 0 often finds too many speakers in
+> busy conversations, or merges similar voices. Each file's row reminds you
+> when either is still on detect.
+ **Words to expect** (optional) takes names, places and terms as they should
+be spelled; written like speech ("Eh, ja, nou...") it also makes Whisper keep
+hesitations. It works with Whisper on the processor only (not with Parakeet) and is never saved.
+Press **Start transcribing** when the list is right. Your
 default model is remembered in your browser; light/dark appearance and the
 processor or graphics card choice live under **⚙️ Settings** at the top right.
 
@@ -86,7 +95,8 @@ transcript** takes you to a full-page editor: the transcript as one
 document, a player for the original recording at the bottom, and the
 speakers on the side. Click a timestamp to hear that line (the line being
 played is highlighted), and press **Ctrl+Space** to play or pause, even
-while typing. Every line is editable in place, like a word processor:
+while typing (it resumes 2 seconds back). Words Whisper was unsure of have a
+wavy red underline: check those by ear first. Every line is editable in place, like a word processor:
 **Enter** splits a line, **Backspace** at its start joins it to the one
 above, **Alt+1-9** gives it to another speaker, and **Ctrl+Z** undoes any
 of it. **Lines** switches between one line per speaker turn and one line
@@ -99,14 +109,27 @@ phone numbers, IBANs and Dutch postcodes with placeholders like
 `[PERSON 1]`, the same one every time, in the lines, the speaker names and
 the original-language copy. The placeholders are highlighted for review,
 and a list of what was replaced is shown until you leave the page (it is
-never saved). The model misses some names, so this is pseudonymizing, not
+never saved). Type names the model should always catch (participants,
+organisations) under **Always replace these**. **Download the key** saves
+that list as CSV, to keep apart from the transcripts as your data
+management plan requires; **Load a key** with the next interview so the
+same person keeps the same placeholder. The model misses some names, so this is pseudonymizing, not
 anonymizing: read the whole text before you share it. Pseudonymize after
 translating, so the translation model never sees the placeholders. Rename "Speaker 1" to "Interviewer" in the side panel, fix a
 misheard name with **Find** (Ctrl+F): every match is highlighted, **Enter**
 and **Shift+Enter** (or the arrows) step through them, and **Replace** or
 **Replace all** fixes them. Then
 pick a format from **Download**. Edits apply to every export immediately;
-there is no separate save step.
+there is no separate save step. **NVivo** and **MAXQDA** give timestamped
+text files those programs link to the recording (NVivo: *Import Rows* as
+tab-delimited lines, mapped Timespan, Speaker, Content; MAXQDA: *Import >
+Transcripts > Transcript with Timestamps*). Every download carries a
+**Method** paragraph and **References** in APA 7 style, naming the model
+and settings of each step (transcription, silence skipping, speaker
+detection, translation, pseudonymizing) and whether the text was corrected
+by hand, ready for a methods section. Word, JSON, MAXQDA and text have it
+inside; CSV, SRT and NVivo, whose importers would read it as data, come
+with a `_method.txt` next to them.
 
 ## Privacy
 
@@ -114,27 +137,34 @@ there is no separate save step.
 not to us, not to anyone.** Transcribr is a static page with no backend
 and no analytics.
 
-You don't have to take that on trust. The app makes exactly four kinds of
+You don't have to take that on trust. The app makes exactly five kinds of
 network request, all one-directional *downloads*, and your files appear in
 none of them:
 
 1. `engines/manifest.json`, a small same-origin file listing engine URLs.
-2. The WASM engines and the Whisper model you pick, downloaded once from
-   Hugging Face and cached by the browser.
+2. The WASM engines, the Whisper or Parakeet model you pick and the small Silero
+   silence model, downloaded once from Hugging Face and cached by the
+   browser.
 3. `coi-serviceworker.js` re-issues the page's own requests with extra
    response headers (needed for `SharedArrayBuffer`). It never adds a new
    destination or new data.
-4. On a graphics card, or when you translate: Transformers.js from jsDelivr
-   and the ONNX Whisper or NLLB-200 model from Hugging Face, also downloaded
-   once and cached.
+4. On a graphics card, or when you translate or pseudonymize:
+   Transformers.js from jsDelivr and the ONNX Whisper, NLLB-200 or name
+   recognition model from Hugging Face, also downloaded once and cached.
+5. When you open a PDF: pdf.js from jsDelivr.
 
 Your audio is decoded locally (`AudioContext`) and handed to the engines
 only as in-memory `postMessage` data between your tab and its workers.
 Check it yourself: open DevTools → Network while transcribing, or read
-`app.js` and `engines/*.js`.
+`app.js` and `engines/*.js`. For an ethics committee or a data protection
+impact assessment, [docs/data-processing.md](docs/data-processing.md) sums
+this up on one page.
 
 What stays on your computer: finished transcripts and your edits are kept in
-this browser (IndexedDB), so they are still there after a reload. Your
+this browser (IndexedDB, unencrypted), so they are still there after a reload.
+On a shared computer, turn off **⚙️ Settings → Keep finished transcripts in
+this browser**: that deletes the kept ones, and new ones then live only in
+the tab. Your
 recordings are never stored; to play a reopened transcript, add the
 recording again. Files still waiting or running are lost on reload, and the
 page asks before it closes with any in the list. **Remove** on a file, or
@@ -153,6 +183,22 @@ for hard audio (accents, noise, crosstalk) if you can wait.
 | Fast | `tiny`, 5-bit (`ggml-tiny-q5_1`) | 39 M | 32 MB | Any laptop from the last decade | Real-time or faster on one core | `whisper-tiny` |
 | Standard (default) | `small`, 5-bit (`ggml-small-q5_1`) | 244 M | 190 MB | A 4+ core CPU from the last ~5 years | Roughly real-time with 4 threads | `whisper-small` |
 | Accurate | `medium`, 5-bit (`ggml-medium-q5_0`) | 769 M | 514 MB | An 8+ core CPU | Several times slower than real-time | `whisper-large-v3-turbo` (809 M, about 1.6 GB) |
+| Parakeet v3 | NVIDIA `parakeet-tdt-0.6b-v3`, 8-bit (`ggml-parakeet-tdt-0.6b-v3-q8_0`) | 600 M | 669 MB | A 4+ core CPU with 4+ GB | Not measured in a browser yet | none |
+
+**Parakeet v3** is a different model, not a Whisper size. It knows 25
+European languages (Bulgarian, Croatian, Czech, Danish, Dutch, English,
+Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian,
+Lithuanian, Maltese, Polish, Portuguese, Romanian, Slovak, Slovenian,
+Spanish, Swedish, Russian, Ukrainian) and makes fewer errors than Whisper in
+them on NVIDIA's published benchmarks (Sekoyan et al., 2025,
+[arXiv:2509.14128](https://doi.org/10.48550/arXiv.2509.14128)). It runs in
+the same whisper.cpp engine, on stretches of speech of up to 30 seconds
+found by the silence model, and gives word timestamps like Whisper. It finds
+the language itself and ignores **Words to expect**. *Automatic* picks it
+when the file's language is set to one of these 25 and the device has 4+
+cores; with the language on *Detect* or any other language it stays on
+Whisper. Check it against Whisper on a few of your own recordings before a
+whole study switches.
 
 On a graphics card the app runs the
 [onnx-community](https://huggingface.co/onnx-community) ONNX exports of
@@ -299,7 +345,7 @@ Yes, and by default it does so on its own. With
 **Model** left at *Automatic* and **Run on** at *Automatic* in ⚙️ Settings, the app
 checks your device and picks Standard on the graphics card when there is a
 usable one, Standard on the processor with 4+ cores, and Fast below that. If
-the graphics card fails, the file finishes on the processor. Automatic never
+the graphics card fails, the file finishes on the processor. With the language set to one of Parakeet's 25, Automatic picks Parakeet on the processor instead (see Choosing a model). Automatic never
 picks Accurate: on a graphics card it means large-v3-turbo, a 1.6 GB
 download, and on a processor it's slower than the recording. The GPU path runs
 Whisper through WebGPU ([Transformers.js](https://github.com/huggingface/transformers.js)
@@ -461,7 +507,7 @@ See `docs/superpowers/specs/` for the full design.
 | `merge.js`, `shared.js` | Speaker/transcript merge logic, formatting helpers, language codes |
 | `saved.js` | Saved transcripts in IndexedDB |
 | `coi-serviceworker.js`, `manifest.webmanifest` | Cross-origin isolation, offline cache, install |
-| `export/` | CSV, JSON, SRT, DOCX writers |
+| `export/` | CSV, JSON, SRT, DOCX, NVivo and MAXQDA writers |
 | `engines-build/` | CI-only scripts that build and publish the WASM engines |
 | `test/` | Unit tests, the Playwright e2e check, a local dev server |
 | `docs/images/` | README screenshots |

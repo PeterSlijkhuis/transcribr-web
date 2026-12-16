@@ -52,8 +52,23 @@
     const vad = new Uint8Array(await (await fetch("./dist/models/ggml-silero-v5.1.2.bin")).arrayBuffer());
     try { Module.FS_unlink("vad.bin"); } catch (e) {}
     Module.FS_createDataFile("/", "vad.bin", vad, true, true);
-    const ret = Module.full_default(instance, audio, "en", 4, false, "vad.bin");
+    // With a prompt too; the run then lists its segments and words ("[seg]",
+    // "[tok]") and ends with "[done]".
+    const ret = Module.full_default(instance, audio, "en", 4, false, "vad.bin", "Transcribr");
     log("full_default returned " + ret);
+  }
+
+  // Parakeet, after the Whisper run has printed "[done]": the same audio
+  // through parakeet_full(), with the skip-silence model.
+  async function runParakeet() {
+    const buf = new Uint8Array(await (await fetch("./test-models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin")).arrayBuffer());
+    try { Module.FS_unlink("parakeet.bin"); } catch (e) {}
+    Module.FS_createDataFile("/", "parakeet.bin", buf, true, true);
+    const pk = Module.parakeet_init("parakeet.bin");
+    try { Module.FS_unlink("parakeet.bin"); } catch (e) {}
+    log("parakeet_init returned " + pk);
+    const audio = await decodeFixture("../fixtures/single-speaker.wav");
+    log("parakeet_full returned " + Module.parakeet_full(pk, audio, 4, "vad.bin"));
   }
 </script>
 <script src="./dist/libmain.js"></script>

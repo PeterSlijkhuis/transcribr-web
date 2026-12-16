@@ -40,5 +40,7 @@ export const allTranscripts = async () => (await run("readonly", (s) => s.getAll
 // downloads read. Plain data, so IndexedDB can store it.
 export function transcriptRecord(job) {
   const { id, created, name, kind, durationSec, rows, names, extraSpeakers, model, language, translatedTo, original, tookSec } = job;
-  return { id, created, name, kind, durationSec, rows, names, extraSpeakers, model, language, translatedTo, original, tookSec };
+  // How it was made, for the downloads' method paragraph (shared.js apaMethod).
+  const { method, edited, translatedFrom, translation, pseudonymized, ownNames } = job;
+  return { id, created, name, kind, durationSec, rows, names, extraSpeakers, model, language, translatedTo, original, tookSec, method, edited, translatedFrom, translation, pseudonymized, ownNames };
 }

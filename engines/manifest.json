@@ -2,8 +2,10 @@
   "version": "engines-v2",
   "modelsVersion": "2026-11-23",
   "whisper": {
-    "libJsUrl": "https://huggingface.co/Warlordys/transcribr-web/resolve/main/whisper-libmain.js",
-    "wasmUrl": "https://huggingface.co/Warlordys/transcribr-web/resolve/main/whisper-libmain.wasm",
+    "libJsUrl": "https://huggingface.co/Warlordys/transcribr-web/resolve/main/engines-v5/whisper-libmain.js",
+    "wasmUrl": "https://huggingface.co/Warlordys/transcribr-web/resolve/main/engines-v5/whisper-libmain.wasm",
+    "vadUrl": "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin",
+    "api": 3,
     "models": [
       {
         "id": "tiny",
@@ -24,12 +26,21 @@
       },
       {
         "id": "medium",
-        "label": "Accurate (medium, 514 MB)",
+        "label": "Accurate (medium, 514 MB; large-v3-turbo on a graphics card)",
         "name": "ggml-medium-q5_0",
         "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin",
         "onnx": "onnx-community/whisper-large-v3-turbo",
         "onnxDtype": { "encoder_model": "fp16", "decoder_model_merged": "q4" },
         "hardware": "An 8+ core CPU. Several times slower than real-time; a 10-minute file can take 10-20 minutes."
+      },
+      {
+        "id": "parakeet",
+        "engine": "parakeet",
+        "label": "Parakeet v3 (25 European languages, 669 MB)",
+        "name": "ggml-parakeet-tdt-0.6b-v3-q8_0",
+        "url": "https://huggingface.co/ggml-org/parakeet-GGUF/resolve/main/ggml-parakeet-tdt-0.6b-v3-q8_0.bin",
+        "languages": ["bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"],
+        "hardware": "A 4+ core CPU with 4+ GB memory. More accurate than Whisper for these languages; finds the language itself and ignores \"Words to expect\"."
       }
     ]
   },

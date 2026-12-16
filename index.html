@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Transcription and speaker diarization that runs entirely in your browser. No server, no upload, nothing leaves your machine." />
+  <meta name="description" content="Transcribe, translate and pseudonymize interviews entirely in your browser. No server, no upload, nothing leaves your machine." />
   <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)" />
   <title>Transcribr</title>
@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" href="logos/icon-192.png" />
   <link rel="apple-touch-icon" href="logos/apple-touch-icon.png" />
-  <!-- Theme: "system" follows the OS; the choice is remembered per browser.
+  <!-- Theme: light unless changed in Settings ("system" follows the OS); the choice is remembered per browser.
        Inline and in <head> so the page never flashes the wrong theme. -->
   <script>
     function setTheme(pref) {
@@ -22,7 +22,7 @@
       applyTheme();
     }
     function themePref() {
-      try { return localStorage.getItem("theme") || "system"; } catch (e) { return "system"; }
+      try { return localStorage.getItem("theme") || "light"; } catch (e) { return "light"; }
     }
     function applyTheme() {
       const pref = themePref();
@@ -36,10 +36,15 @@
 <body>
   <header class="hero">
     <button type="button" id="settings-open" class="settings-open" aria-haspopup="dialog">&#9881;&#65039; Settings</button>
-    <p class="hero-eyebrow">&#127897;&#65039; Speech to text, speakers included</p>
+    <p class="hero-eyebrow">For interviews, focus groups and meetings</p>
     <h1>Transcribr</h1>
-    <p class="subtitle">Transcription with speaker detection, entirely in your browser. Nothing you pick leaves your computer. Desktop Chrome, Edge, Firefox or Safari.</p>
-    <p class="privacy-badge">&#128274; 100% local: your audio is never uploaded. Only the transcription engine itself (not your files) is downloaded, once, from Hugging Face.</p>
+    <p class="subtitle">Transcribe, translate and pseudonymize recordings and documents, entirely in your browser. Desktop Chrome, Edge, Firefox or Safari.</p>
+    <ol class="hero-steps">
+      <li><strong>Transcribe</strong><span>Speech to text with speakers and word timings, in 99 languages.</span></li>
+      <li><strong>Translate</strong><span>The finished transcript into any of 200 languages, sentence by sentence.</span></li>
+      <li><strong>Pseudonymize</strong><span>Names, places, e-mail addresses and phone numbers become placeholders like <span class="nowrap">[PERSON 1]</span>.</span></li>
+    </ol>
+    <p class="privacy-badge">&#128274; 100% local: your recordings and texts are never uploaded. Only the engines and models (not your files) are downloaded, once, and kept in your browser.</p>
   </header>
 
   <div id="compat-banner" class="banner banner-error" hidden></div>
@@ -63,6 +68,10 @@
         <span class="dropzone-icon" aria-hidden="true">&#8593;</span>
         <span class="dropzone-text"><strong>Drop audio or video files here</strong><br />or click to choose files. Text documents (Word, PDF, txt, csv) open straight in the editor to translate or pseudonymize.</span>
       </label>
+      <fieldset class="settings-group">
+      <legend>Settings for all audio files</legend>
+      <p class="hint group-hint">The master switch: a change here applies to every file in the list below. To give one file different settings, change them in that file's own row.</p>
+      <p class="advice"><strong>For the best transcript, set the language and the number of speakers.</strong> "Detect automatically" is a fallback: detection can pick the wrong language or find too many or too few speakers, and Parakeet, the most accurate model for European languages, is only chosen when the language is set.</p>
       <div id="options" class="options">
         <div class="field">
           <label for="model">Model</label>
@@ -72,14 +81,22 @@
         <div class="field">
           <label for="num-speakers">Speakers</label>
           <input type="number" id="num-speakers" min="0" max="20" value="0" />
-          <p class="hint">0 = detect automatically. Know how many people speak? Enter it for much more accurate speakers. 1 skips speaker detection, which is faster.</p>
+          <p class="hint"><strong>Enter the number of people who speak.</strong> 0 = detect automatically, which often finds too many or too few. 1 skips speaker detection, which is faster.</p>
         </div>
         <div class="field">
           <label for="language">Language</label>
           <select id="language"><option value="">Detect automatically</option></select>
-          <p class="hint">Pick one if detection guesses wrong</p>
+          <p class="hint"><strong>Set the spoken language.</strong> Detecting it can guess wrong, especially in the first seconds or with accents, and keeps Automatic on Whisper.</p>
         </div>
       </div>
+      <details class="prompt-box">
+        <summary>Words to expect <small>(optional, Whisper only)</small></summary>
+        <div class="field">
+          <label for="prompt" class="visually-hidden">Words to expect</label>
+          <textarea id="prompt" rows="2" placeholder="Names, places and terms as they should be spelled, e.g. Enschede, BMS Lab, ADHD. Write it like the speech: &quot;Eh, ja, nou...&quot; keeps hesitations."></textarea>
+          <p class="hint">Guides the spelling of names and jargon, and the style. Used by Whisper on the processor; the graphics card and Parakeet ignore it. Kept only in this tab, not saved.</p>
+        </div>
+      </details>
       <details class="model-guide">
         <summary>Which model should I pick?</summary>
         <table>
@@ -93,9 +110,12 @@
         </table>
         <p>All three are the same Whisper model at different sizes, so they share languages and features; bigger just means fewer mistakes and more waiting. Not sure? Start with Standard, and rerun a file on Accurate if names or words come out wrong. Speaker detection is the same whichever you pick.</p>
         <p>On a graphics card, Accurate uses Whisper large-v3-turbo, a newer and larger model that is usually more accurate still.</p>
+        <p><strong>Parakeet v3</strong> (669 MB) is a different model for 25 European languages, Dutch, English, German and French among them. It usually makes fewer mistakes than Whisper there, finds the language itself and runs on the processor. Automatic picks it when you set the language to one of them.</p>
       </details>
-      <p class="hint">These apply to every file in the list below. To change one file only, use its own row before you start. Each file shows a rough time, which gets more accurate once a file has finished on this device. The first run also downloads the model.</p>
-      <div id="staged" hidden>
+      </fieldset>
+      <div id="staged" class="settings-group" hidden>
+        <h3 class="group-title">Per audio file</h3>
+        <p class="hint group-hint">Each row starts with the settings above; change a row to override them for that file only. Each file shows a rough time, which gets more accurate once a file has finished on this device. The first run also downloads the model.</p>
         <ul id="staged-list"></ul>
         <button type="button" id="start" class="btn">Start transcribing</button>
       </div>
@@ -109,7 +129,7 @@
     </button>
     <div id="queue-body" class="panel-body">
       <div class="collapsible-inner">
-      <p class="tab-warning">&#9888;&#65039; Your files and transcripts live only in this browser tab. Closing or reloading it loses them, including files still in progress, so download what you need first.</p>
+      <p class="tab-warning">&#9888;&#65039; Files still waiting or in progress live only in this browser tab: closing or reloading it loses them. Finished transcripts are kept in this browser unless you turn that off in Settings.</p>
       <button type="button" id="clear-done" class="btn btn-sm btn-ghost" hidden>Clear finished files</button>
       <ul id="job-list"></ul>
       </div>
@@ -186,6 +206,15 @@
       <button type="button" id="pseudo-close" class="btn btn-sm btn-ghost btn-icon" aria-label="Close pseudonymize" title="Close">&#10005;</button>
       <p class="hint pseudo-hint">Replaces names, places, organisations, email addresses, phone numbers, IBANs and Dutch postcodes with placeholders like [PERSON 1], the same one every time. It runs in your browser (a one-time 180 MB download). The model misses some names, so this is pseudonymizing, not anonymizing: read the whole text before you share it. Placeholders are highlighted, and Undo brings the names back.</p>
       <p id="pseudo-lang" class="pseudo-hint pseudo-warn" hidden><span></span> <button type="button" class="btn btn-sm btn-ghost">Translate to English first</button></p>
+      <div class="pseudo-own">
+        <label for="pseudo-names">Always replace these (one per line; <code>PLACE: Enschede</code> for a place or organisation). Kept only until you close the tab.</label>
+        <textarea id="pseudo-names" rows="2" placeholder="Jan de Vries&#10;ORGANISATION: Medisch Spectrum Twente"></textarea>
+      </div>
+      <p class="pseudo-hint">
+        <label class="btn btn-sm btn-ghost">Load a key <input type="file" id="pseudo-key-load" accept=".csv,text/csv" hidden /></label>
+        <button type="button" id="pseudo-key-save" class="btn btn-sm btn-ghost" hidden>Download the key <small>.csv</small></button>
+        <span class="hint">The key links each placeholder to the real name. It is personal data: store it apart from the transcripts, as your data management plan says. Load it for the next interview so the same person keeps the same placeholder.</span>
+      </p>
       <details id="pseudo-key" class="pseudo-key" hidden><summary></summary><ul></ul></details>
     </div>
     <div class="editor-body">
@@ -196,7 +225,7 @@
         <details class="shortcuts">
           <summary>Keyboard shortcuts</summary>
           <dl>
-            <dt>Ctrl+Space</dt><dd>Play / pause</dd>
+            <dt>Ctrl+Space</dt><dd>Play / pause (resumes 2 seconds back)</dd>
             <dt>Enter</dt><dd>Split the line at the cursor</dd>
             <dt>Backspace</dt><dd>At the start of a line: join it to the one above</dd>
             <dt>Alt+1-9</dt><dd>Give the line to speaker 1-9</dd>
@@ -253,6 +282,10 @@
           <option value="dark">Dark</option>
         </select>
       </div>
+      <div class="field">
+        <label class="checkbox-label"><input type="checkbox" id="keep-transcripts" checked /> Keep finished transcripts in this browser</label>
+        <p class="hint">On a shared or university computer, turn this off: transcripts then live only in this tab, and those already kept here are deleted from this browser. They are stored unencrypted, readable by anyone who uses this browser profile.</p>
+      </div>
       <p class="hint">Saved in this browser.</p>
       <div class="field">
         <label>Downloaded engines and models</label>
@@ -277,7 +310,7 @@
         <li><strong>Documents too.</strong> Word, PDF, txt and csv files skip transcription and open straight in the editor, to translate or pseudonymize. Scanned PDFs without text can't be read.</li>
         <li><strong>Edit and download.</strong> Fix words and speaker names in the editor, then download Word, CSV, JSON or SRT subtitles.</li>
       </ol>
-      <p class="hint">Finished transcripts and your edits are kept in this browser, so they are still here next time. Your recordings are never stored. Removing a file deletes its transcript.</p>
+      <p class="hint">Finished transcripts and your edits are kept in this browser, so they are still here next time, unless you turn that off in Settings. Your recordings are never stored. Removing a file deletes its transcript. Every download ends with a methods paragraph and references in APA style, naming each model used.</p>
       <div class="settings-actions"><button class="btn btn-sm">Close</button></div>
     </form>
   </dialog>

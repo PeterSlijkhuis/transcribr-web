@@ -4,8 +4,10 @@
 // whisper.wasm's embind API has no equivalent to whisper-cli's -ml/-sow
 // segment-length cap, so splitAtBoundaries is the only mechanism
 // apportioning a longer whisper segment across a speaker change inside it.
-// It has no word timestamps either, so a cut's word position is estimated
-// from time (evenly spaced words) and then snapped to nearby punctuation.
+// Engines with manifest whisper.api >= 2 report words with times and
+// probabilities (segment.words); without them a cut's word position is
+// estimated from time (evenly spaced words). Either way it is then snapped
+// to nearby punctuation, as diarization's own boundary is rough.
 
 const SENTENCE_END = /[.?!\u2026\u3002\uff1f\uff01]["')\]]*$/;
 const CLAUSE_END = /[,;:\u2014-]["')\]]*$/;
@@ -13,6 +15,11 @@ const SNAP_SEC = 1.5;
 // A sentence with no end punctuation in sight still gets a new line at the
 // next whisper segment end once it runs this long.
 const MAX_LINE_SEC = 30;
+// A word whose least likely token Whisper gave less than this probability is
+// listed in its row's `unsure`, for the editor to highlight. ponytail: one
+// fixed value; tune it on corrected transcripts (fraction of flagged words
+// that were wrong vs. of wrong words flagged).
+export const UNSURE_P = 0.4;
 
 // The word index to cut before, given the time-estimated one: the nearest
 // sentence end within SNAP_SEC of speech, else the nearest clause end, else
@@ -43,18 +50,20 @@ export function regroupSentences(rows) {
   const out = [];
   let cur = null;
   const flush = () => {
-    if (cur) out.push({ spk: cur.spk, t0: cur.t0, t1: cur.t1, text: cur.words.join(" ") });
+    if (cur) out.push({ spk: cur.spk, t0: cur.t0, t1: cur.t1, text: cur.words.join(" "), unsure: cur.unsure });
     cur = null;
   };
   for (const r of rows) {
     if (cur && (cur.spk !== r.spk || r.t0 - cur.t0 > MAX_LINE_SEC)) flush();
-    const words = r.text.trim().split(/\s+/).filter((t) => t !== "");
+    // Real word times where the engine gave them, else spread evenly.
+    const words = r.words || r.text.trim().split(/\s+/).filter((t) => t !== "").map((text) => ({ text }));
     const step = (r.t1 - r.t0) / Math.max(1, words.length);
-    words.forEach((word, k) => {
-      if (!cur) cur = { spk: r.spk, t0: r.t0 + step * k, words: [] };
-      cur.words.push(word);
-      cur.t1 = r.t0 + step * (k + 1);
-      if (SENTENCE_END.test(word)) flush();
+    words.forEach((w, k) => {
+      if (!cur) cur = { spk: r.spk, t0: r.words ? Math.max(r.t0, w.t0) : r.t0 + step * k, words: [], unsure: [] };
+      cur.words.push(w.text);
+      if (w.p < UNSURE_P) cur.unsure.push(w.text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
+      cur.t1 = r.words ? Math.min(r.t1, w.t1) : r.t0 + step * (k + 1);
+      if (SENTENCE_END.test(w.text)) flush();
     });
   }
   flush();
@@ -80,24 +89,26 @@ export function splitAtBoundaries(dsegs, w) {
   const uniqSorted = [...new Set(boundaries)].sort((a, b) => a - b);
   if (uniqSorted.length === 0) return [w];
 
-  const tokens = w.text.trim().split(" ").filter((t) => t !== "");
+  const tokens = w.words ? w.words.map((x) => x.text) : w.text.trim().split(" ").filter((t) => t !== "");
   if (tokens.length < 2) return [w];
 
   const pieces = [];
   let startT = w.t0;
   let startI = 0;
   for (const b of uniqSorted) {
-    const raw = Math.round((tokens.length * (b - w.t0)) / dur);
+    // The first word that is mostly after the boundary; or estimated.
+    const after = w.words ? w.words.findIndex((x) => (x.t0 + x.t1) / 2 >= b) : -1;
+    const raw = w.words ? (after < 0 ? tokens.length : after) : Math.round((tokens.length * (b - w.t0)) / dur);
     const lo = startI + 1, hi = tokens.length - 1;
     const idx = snapCut(tokens, Math.max(lo, Math.min(hi, raw)), lo, hi, tokens.length / dur);
     if (idx > startI) {
-      pieces.push({ t0: startT, t1: b, text: tokens.slice(startI, idx).join(" ") });
+      pieces.push({ t0: startT, t1: b, text: tokens.slice(startI, idx).join(" "), words: w.words && w.words.slice(startI, idx) });
       startT = b;
       startI = idx;
     }
   }
   if (startI < tokens.length) {
-    pieces.push({ t0: startT, t1: w.t1, text: tokens.slice(startI).join(" ") });
+    pieces.push({ t0: startT, t1: w.t1, text: tokens.slice(startI).join(" "), words: w.words && w.words.slice(startI) });
   }
   return pieces;
 }
@@ -147,5 +158,6 @@ export function assignSpeakers(wsegs, dsegs) {
     timestamp_start: round3(w.t0),
     timestamp_end: round3(w.t1),
     transcribed_text: w.text.trim(),
+    ...(w.unsure.filter(Boolean).length ? { unsure: w.unsure.filter(Boolean) } : {}),
   }));
 }

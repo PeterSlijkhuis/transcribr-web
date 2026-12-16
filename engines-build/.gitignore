@@ -2,6 +2,7 @@
 emsdk/
 whisper/src/
 whisper/dist/
+whisper/test-models/
 sherpa/src/
 sherpa/build-wasm-simd-speaker-diarization/
 sherpa/dist/

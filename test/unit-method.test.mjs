@@ -47,3 +47,12 @@ test("Word gets the method paragraph with italics and hanging-indent references"
   const xml = new TextDecoder().decode(zip);
   assert.ok(xml.includes("<w:i/></w:rPr><w:t xml:space=\"preserve\">X</w:t>") && xml.includes('w:hanging="720"') && xml.includes(">References<"));
 });
+
+test("apaMethod for Parakeet cites Sekoyan et al. and not Whisper", () => {
+  const job = { method: { asr: { gpu: false, parakeet: true, file: "ggml-parakeet-tdt-0.6b-v3-q8_0" }, vad: true, language: "nl", speakers: 1 } };
+  const { paragraph, references } = apaMethod(job, name);
+  for (const s of ["Parakeet TDT 0.6B v3", "Sekoyan et al., 2025", "ggml-parakeet-tdt-0.6b-v3-q8_0", "Silero Team, 2024", "set to Dutch"]) assert.ok(paragraph.includes(s), s);
+  assert.ok(!paragraph.includes("Radford"));
+  assert.ok(references.some((r) => r.includes("10.48550/arXiv.2509.14128")));
+  assert.ok(!references.some((r) => r.includes("Radford")));
+});

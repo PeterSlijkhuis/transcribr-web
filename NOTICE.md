@@ -18,6 +18,10 @@ Pseudonymizing loads Davlan's bert-base-multilingual-cased-ner-hrl
 (https://huggingface.co/Davlan/bert-base-multilingual-cased-ner-hrl, Academic
 Free License 3.0) as the Transformers.js export
 Xenova/bert-base-multilingual-cased-ner-hrl, at runtime.
+The Parakeet v3 tier loads NVIDIA's parakeet-tdt-0.6b-v3
+(https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3, CC-BY-4.0) in ggml
+format from huggingface.co/ggml-org/parakeet-GGUF (listed there as MIT), at
+runtime.
 Skipping silence loads the Silero VAD v5.1.2 model
 (https://github.com/snakers4/silero-vad, MIT License) in ggml format from
 huggingface.co/ggml-org/whisper-vad, at runtime.

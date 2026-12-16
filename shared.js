@@ -207,6 +207,7 @@ const REFS = {
   pyannote: "Plaquet, A., & Bredin, H. (2023). Powerset multi-class cross entropy loss for neural speaker diarization. In *Proceedings of Interspeech 2023* (pp. 3222–3226). https://doi.org/10.21437/Interspeech.2023-205",
   titanet: "Koluguri, N. R., Park, T., & Ginsburg, B. (2022). TitaNet: Neural model for speaker representation with 1D depth-wise separable convolutions and global context. In *ICASSP 2022 – 2022 IEEE International Conference on Acoustics, Speech and Signal Processing* (pp. 8102–8106). https://doi.org/10.1109/ICASSP43922.2022.9746806",
   nllb: "NLLB Team. (2024). Scaling neural machine translation to 200 languages. *Nature*, *630*(8018), 841–846. https://doi.org/10.1038/s41586-024-07335-x",
+  parakeet: "Sekoyan, M., Koluguri, N. R., Tadevosyan, N., Zelasko, P., Bartley, T., Karpov, N., Balam, J., & Ginsburg, B. (2025). *Canary-1B-v2 & Parakeet-TDT-0.6B-v3: Efficient and high-performance models for multilingual ASR and AST* (arXiv:2509.14128). arXiv. https://doi.org/10.48550/arXiv.2509.14128",
   ner: "Davlan. (n.d.). *bert-base-multilingual-cased-ner-hrl* [Computer software]. Hugging Face. https://huggingface.co/Davlan/bert-base-multilingual-cased-ner-hrl",
 };
 
@@ -226,8 +227,13 @@ export function apaMethod(job, name = (c) => c, url = "") {
       cite.add("whisper").add("tjs");
       s.push(`Speech was transcribed with OpenAI's Whisper (Radford et al., 2023), in the ONNX export ${a.onnx} (${a.dtype}), with Transformers.js (Hugging Face, 2025) on the computer's graphics card (WebGPU).`);
     } else if (a) {
-      cite.add("whisper").add("whispercpp");
-      s.push(`Speech was transcribed with OpenAI's Whisper (Radford et al., 2023), model ${a.size} (file ${a.file}, quantized weights), with whisper.cpp (ggml-org, 2026) on the computer's processor.`);
+      if (a.parakeet) {
+        cite.add("parakeet").add("whispercpp");
+        s.push(`Speech was transcribed with NVIDIA's Parakeet TDT 0.6B v3 (Sekoyan et al., 2025; file ${a.file}, 8-bit weights), with whisper.cpp (ggml-org, 2026) on the computer's processor, in stretches of at most 30 seconds.`);
+      } else {
+        cite.add("whisper").add("whispercpp");
+        s.push(`Speech was transcribed with OpenAI's Whisper (Radford et al., 2023), model ${a.size} (file ${a.file}, quantized weights), with whisper.cpp (ggml-org, 2026) on the computer's processor.`);
+      }
       if (m.vad) {
         cite.add("silero");
         s.push("Silent stretches were skipped with Silero VAD (Silero Team, 2024) before transcription.");

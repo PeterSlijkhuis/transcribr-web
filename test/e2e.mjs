@@ -112,6 +112,9 @@ try {
   // on the auto-detect threshold for them.
   await page.fill("#num-speakers", String(expected.twoSpeaker.expectedSpeakerCount));
   await page.selectOption("#language", "en");
+  // Automatic would pick Parakeet for English on these runners; the
+  // Whisper path is pinned here and Parakeet gets its own run below.
+  await page.selectOption("#model", "small");
   await page.setInputFiles("#file-input", [
     path.join(fixtures, expected.singleSpeaker.file),
     path.join(fixtures, expected.twoSpeaker.file),
@@ -262,7 +265,27 @@ try {
   const accurateJson = JSON.parse((await grab(".export-json")).toString("utf8"));
   assert.equal(accurateJson.whisper_model, "whisper.cpp ggml-medium-q5_0 (wasm)");
 
-  console.log(`PASS (${browserName}): expected words found (small and medium); ${speakers.length} speakers; renamed speaker in exports; CSV/JSON/SRT/DOCX valid`);
+  await closeEditor(page);
+
+  // Parakeet v3: the other engine inside the whisper.cpp build, with its
+  // own model, word lines and method paragraph.
+  await page.setInputFiles("#file-input", [singleFile]);
+  await page.selectOption(".staged:nth-child(1) .staged-model", "parakeet");
+  await page.click("#start");
+  const parakeetStart = Date.now();
+  await waitForJobs(page, 4);
+  console.log(`Parakeet job took ${((Date.now() - parakeetStart) / 1000).toFixed(0)} s, model download included`);
+  await assertNoErrors(page);
+  await openEditor(page, 4);
+  const pk = (await editorText(page)).toLowerCase();
+  const pkFound = expected.singleSpeaker.words.filter((w) => pk.includes(w.toLowerCase()));
+  // ponytail: 3 of 4 phrases, as in engines-build/whisper/test.spec.mjs.
+  assert.ok(pkFound.length >= expected.singleSpeaker.words.length - 1, `Parakeet: found only ${pkFound.join(", ")} in: ${pk}`);
+  const pkJson = JSON.parse((await grab(".export-json")).toString("utf8"));
+  assert.equal(pkJson.whisper_model, "whisper.cpp ggml-parakeet-tdt-0.6b-v3-q8_0 (wasm)");
+  assert.match(pkJson.method.paragraph, /Parakeet TDT 0\.6B v3/);
+
+  console.log(`PASS (${browserName}): expected words found (small, medium and Parakeet); ${speakers.length} speakers; renamed speaker in exports; CSV/JSON/SRT/DOCX valid`);
 } catch (err) {
   // Leave enough in the CI log to diagnose without a rerun.
   const html = await context.pages()[0]?.innerHTML("#job-list").catch(() => "(page gone)");

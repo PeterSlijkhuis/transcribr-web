@@ -40,6 +40,7 @@ developer tools (Network tab) while a file is processed.
 | Step | Model | Licence |
 | --- | --- | --- |
 | Transcription | OpenAI Whisper tiny, small, medium (whisper.cpp) or tiny, small, large-v3-turbo (ONNX, graphics card) | MIT |
+| Transcription (Parakeet tier) | NVIDIA Parakeet TDT 0.6B v3, 8-bit, via whisper.cpp | CC-BY-4.0 (model) |
 | Skipping silence | Silero VAD 5.1.2 | MIT |
 | Speaker detection | pyannote segmentation-3.0 and NeMo TitaNet-large, via sherpa-onnx 2.0.4 | MIT (pyannote), CC-BY-4.0 (TitaNet), Apache-2.0 (sherpa-onnx) |
 | Translation | Meta NLLB-200 distilled 600M | CC-BY-NC-4.0: non-commercial use only. Commissioned or commercial research needs another translation route. |

@@ -82,7 +82,7 @@
         <div class="field field-wide">
           <label for="prompt">Words to expect <small>(optional)</small></label>
           <textarea id="prompt" rows="2" placeholder="Names, places and terms as they should be spelled, e.g. Enschede, BMS Lab, ADHD. Write it like the speech: &quot;Eh, ja, nou...&quot; keeps hesitations."></textarea>
-          <p class="hint">Guides the spelling of names and jargon, and the style. Used on the processor; the graphics card ignores it. Kept only in this tab, not saved.</p>
+          <p class="hint">Guides the spelling of names and jargon, and the style. Used by Whisper on the processor; the graphics card and Parakeet ignore it. Kept only in this tab, not saved.</p>
         </div>
       </div>
       <details class="model-guide">
@@ -98,6 +98,7 @@
         </table>
         <p>All three are the same Whisper model at different sizes, so they share languages and features; bigger just means fewer mistakes and more waiting. Not sure? Start with Standard, and rerun a file on Accurate if names or words come out wrong. Speaker detection is the same whichever you pick.</p>
         <p>On a graphics card, Accurate uses Whisper large-v3-turbo, a newer and larger model that is usually more accurate still.</p>
+        <p><strong>Parakeet v3</strong> (669 MB) is a different model for 25 European languages, Dutch, English, German and French among them. It usually makes fewer mistakes than Whisper there, finds the language itself and runs on the processor. Automatic picks it when you set the language to one of them.</p>
       </details>
       <p class="hint">These apply to every file in the list below. To change one file only, use its own row before you start. Each file shows a rough time, which gets more accurate once a file has finished on this device. The first run also downloads the model.</p>
       <div id="staged" hidden>

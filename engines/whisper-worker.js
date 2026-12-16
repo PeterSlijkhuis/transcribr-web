@@ -8,7 +8,7 @@
 //   in  {type: "load", manifest, version}
 //   out {type: "progress", label, loaded, total} ... then {type: "loaded"}
 //   in  {type: "transcribe", samples: Float32Array (16kHz mono), language,
-//        modelUrl, prompt}
+//        modelUrl, engine?, prompt}  engine "parakeet": a Parakeet model (api 3)
 //   out {type: "progress", label, loaded, total} while a new model downloads
 //   out {type: "progress", started: true} once the model is ready
 //   out {type: "progress", fraction} ... then {type: "result", segments: [{t0, t1, text, words?}], language}
@@ -18,6 +18,7 @@ importScripts("fetch-cached.js");
 
 (function () {
   let instance = 0;
+  let kind = "whisper"; // which kind the loaded model is: "whisper" or "parakeet"
   let modelUrl = null;
   let vadReady = false;
   let cacheVersion = null;
@@ -61,7 +62,8 @@ importScripts("fetch-cached.js");
         last.t1 = tok.t1;
         last.p = Math.min(last.p, tok.p);
       } else if (text.trim()) seg.words.push({ text: text.trim(), ...tok });
-    } else if (line === "[done]" && finish) {
+    } else if (f[0] === "[prog]") self.postMessage({ type: "progress", fraction: f[1] / 100 });
+    else if (line === "[done]" && finish) {
       const f2 = finish;
       finish = null;
       f2();
@@ -69,7 +71,7 @@ importScripts("fetch-cached.js");
   }
 
   function onPrint(line) {
-    if (api >= 2 && /^\[(seg|tok|done)\]/.test(line)) return onWordLine(line);
+    if (api >= 2 && /^\[(seg|tok|prog|done)\]/.test(line)) return onWordLine(line);
     const seg = parseSegmentLine(line);
     if (!seg || isNoise(seg.text)) return;
     segments.push(seg);
@@ -127,19 +129,21 @@ importScripts("fetch-cached.js");
 
   // Swap in a different model only when asked for one; the loaded one is
   // reused across jobs.
-  async function ensureModel(url) {
+  async function ensureModel(url, engine) {
     if (url === modelUrl) return;
     const Module = self.Module;
+    if (engine === "parakeet" && !Module.parakeet_init) throw new Error("this engine build can't run Parakeet");
     const blob = await transcribrFetchCached.fetchCachedBlob(url, cacheVersion, progress("whisper model"));
     if (instance) {
-      Module.free(instance);
+      (kind === "parakeet" ? Module.parakeet_free : Module.free)(instance);
       instance = 0;
       modelUrl = null;
     }
     const bytes = new Uint8Array(await blob.arrayBuffer());
     try { Module.FS_unlink("whisper.bin"); } catch (e) {}
     Module.FS_createDataFile("/", "whisper.bin", bytes, true, true);
-    instance = Module.init("whisper.bin");
+    kind = engine === "parakeet" ? "parakeet" : "whisper";
+    instance = kind === "parakeet" ? Module.parakeet_init("whisper.bin") : Module.init("whisper.bin");
     // init() has read the model into wasm memory; drop the in-memory file copy.
     try { Module.FS_unlink("whisper.bin"); } catch (e) {}
     if (!instance) throw new Error("whisper engine could not load its model");
@@ -156,8 +160,8 @@ importScripts("fetch-cached.js");
     vadReady = true;
   }
 
-  async function transcribe(samples, language, url, prompt) {
-    await ensureModel(url);
+  async function transcribe(samples, language, url, prompt, engine) {
+    await ensureModel(url, engine);
     await ensureVad();
     self.postMessage({ type: "progress", started: true });
     segments = [];
@@ -179,7 +183,10 @@ importScripts("fetch-cached.js");
       const args = [instance, samples, language || "auto", nthreads, false];
       if (api >= 2) args.push(vadUrl ? "vad.bin" : "", prompt || "");
       else if (vadUrl) args.push("vad.bin");
-      const ret = self.Module.full_default(...args);
+      // Parakeet finds its own language and takes no prompt.
+      const ret = kind === "parakeet"
+        ? self.Module.parakeet_full(instance, samples, nthreads, vadUrl ? "vad.bin" : "")
+        : self.Module.full_default(...args);
       if (ret !== 0) {
         finish = null;
         reject(new Error("whisper engine refused the audio (code " + ret + ")"));
@@ -194,7 +201,7 @@ importScripts("fetch-cached.js");
         await load(msg.manifest, msg.version);
         self.postMessage({ type: "loaded" });
       } else if (msg.type === "transcribe") {
-        self.postMessage({ type: "result", ...(await transcribe(msg.samples, msg.language, msg.modelUrl, msg.prompt)) });
+        self.postMessage({ type: "result", ...(await transcribe(msg.samples, msg.language, msg.modelUrl, msg.prompt, msg.engine)) });
       }
     } catch (err) {
       self.postMessage({ type: "error", error: String((err && err.message) || err) });

@@ -333,14 +333,18 @@ function gpuAvailable() {
   return hardware.gpu && !gpuFailed;
 }
 
-// "auto" picks Standard where it runs at least about real time (a GPU, or
-// 4+ cores with 4+ GB), else Fast. It never picks Accurate: on the CPU it's
-// slower than the recording, and it has no GPU version.
-function selectedModel(choice = modelSelect.value) {
+// "auto" picks Parakeet on 4+ cores with 4+ GB when the language is set to
+// one it knows (manifest `languages`): it is more accurate there and skips
+// Whisper's fixed 30 s windows. Otherwise Standard where it runs at least
+// about real time (a GPU, or 4+ cores with 4+ GB), else Fast. It never picks
+// Accurate: on the CPU it's slower than the recording.
+function selectedModel(choice = modelSelect.value, language = languageInput.value) {
   const models = manifest.whisper.models;
   if (choice !== "auto") return models.find((m) => m.id === choice) || models.find((m) => m.default);
-  const strong = gpuAvailable() || (hardware.cores >= 4 && (hardware.memoryGb || 8) >= 4);
-  return models.find((m) => m.id === (strong ? "small" : "tiny"));
+  const cpuStrong = hardware.cores >= 4 && (hardware.memoryGb || 8) >= 4;
+  const parakeet = models.find((m) => m.engine === "parakeet" && m.languages.includes(language));
+  if (cpuStrong && parakeet) return parakeet;
+  return models.find((m) => m.id === (gpuAvailable() || cpuStrong ? "small" : "tiny"));
 }
 
 // The GPU engine only covers tiers with an ONNX export (manifest `onnx`);
@@ -351,13 +355,14 @@ function useGpu(model) {
 
 function asrEngine(job) {
   const opts = job ? job.opts : {};
-  return useGpu(selectedModel(opts.model)) ? gpu : whisper;
+  return useGpu(selectedModel(opts.model, opts.language)) ? gpu : whisper;
 }
 
 // Seconds of audio handled per second, for the estimate shown before a file
 // starts. ponytail: starting guesses from one tested laptop and the CI runs;
 // each finished file replaces them with what this device actually did.
-const DEFAULT_SPEED = { "tiny:cpu": 4, "tiny:gpu": 10, "small:cpu": 1, "small:gpu": 5, "medium:cpu": 0.7, "medium:gpu": 3, diar: 2 };
+// ponytail: parakeet:cpu is a guess (no browser run yet); it fixes itself after one file.
+const DEFAULT_SPEED = { "parakeet:cpu": 2, "tiny:cpu": 4, "tiny:gpu": 10, "small:cpu": 1, "small:gpu": 5, "medium:cpu": 0.7, "medium:gpu": 3, diar: 2 };
 
 function speed(key) {
   return Number(savedSetting(`speed:${key}`)) || DEFAULT_SPEED[key];
@@ -370,7 +375,7 @@ function saveSpeed(key, audioSec, workSec) {
 
 function updateEstimate(li) {
   if (!manifest || !li.durationSec) return;
-  const model = selectedModel(li.querySelector(".staged-model").value);
+  const model = selectedModel(li.querySelector(".staged-model").value, li.querySelector(".staged-language").value);
   const onGpu = useGpu(model);
   const solo = li.querySelector(".staged-speakers").value === "1"; // no speaker detection
   li.querySelector(".staged-estimate").textContent =
@@ -404,6 +409,7 @@ function updateModelHint() {
       : "This model has no GPU version, so it runs on the processor.";
   for (const li of document.querySelectorAll(".staged")) updateEstimate(li);
 }
+languageInput.addEventListener("input", () => updateModelHint());
 
 // The model choice is remembered per browser, like the theme.
 function savedModel() {
@@ -501,7 +507,7 @@ const MAX_PARALLEL_FILES = 3;
 const diarizers = [sherpa];
 
 function parallelFiles(next) {
-  if (!manifest || !next || !useGpu(selectedModel(next.opts.model))) return 1;
+  if (!manifest || !next || !useGpu(selectedModel(next.opts.model, next.opts.language))) return 1;
   return Math.max(1, Math.min(MAX_PARALLEL_FILES, hardware.cores - 2));
 }
 
@@ -1644,16 +1650,17 @@ async function processJob(job) {
   diarizing.catch(() => {}); // awaited below; don't report it as unhandled meanwhile
 
   const transcribe = async () => {
-    const model = selectedModel(job.opts.model);
+    const model = selectedModel(job.opts.model, language);
     const onGpu = useGpu(model);
     const engine = onGpu ? gpu : whisper;
     job.model = onGpu ? `${model.onnx} (GPU)` : model.name;
     // For the downloads' method paragraph (shared.js apaMethod). The GPU
     // worker's default weights: encoder fp32, decoder 4-bit.
     const dtype = Object.entries(model.onnxDtype || { encoder_model: "fp32", decoder_model_merged: "q4" }).map(([part, t]) => `${part.split("_")[0]} ${t}`).join(", ");
-    job.asr = onGpu ? { gpu: true, onnx: model.onnx, dtype } : { gpu: false, size: model.id, file: model.name };
+    const parakeet = model.engine === "parakeet";
+    job.asr = onGpu ? { gpu: true, onnx: model.onnx, dtype } : parakeet ? { gpu: false, parakeet: true, file: model.name } : { gpu: false, size: model.id, file: model.name };
     job.vad = !onGpu && Boolean(manifest.whisper.vadUrl);
-    job.prompted = !onGpu && (manifest.whisper.api || 1) >= 2 && Boolean(job.opts.prompt);
+    job.prompted = !onGpu && !parakeet && (manifest.whisper.api || 1) >= 2 && Boolean(job.opts.prompt);
     setStatus(job, "Transcribing");
     let transcribeStart = null;
     // Preparing a model on some GPUs never finishes and never errors. If
@@ -1685,7 +1692,7 @@ async function processJob(job) {
     if (onGpu) arm();
     try {
       const result = await engine.request(
-        { type: "transcribe", samples, language, modelUrl: onGpu ? model.onnx : model.url, dtype: model.onnxDtype, prompt: job.opts.prompt },
+        { type: "transcribe", samples, language, modelUrl: onGpu ? model.onnx : model.url, engine: model.engine, dtype: model.onnxDtype, prompt: job.opts.prompt },
         // Keep a copy while on the GPU, in case it fails and the CPU retries.
         onGpu ? [] : [samples.buffer],
         onProgress
@@ -1944,6 +1951,7 @@ function stageFile(file) {
   for (const o of model.options) o.textContent = o.textContent.split(" (")[0]; // the row has little room
   model.value = modelSelect.value;
   model.onchange = () => updateEstimate(li);
+  language.onchange = () => updateEstimate(li);
   li.querySelectorAll(".staged-field")[0].appendChild(model);
   li.querySelector("button").setAttribute("aria-label", `Remove ${file.name}`);
   li.querySelector("button").onclick = () => {

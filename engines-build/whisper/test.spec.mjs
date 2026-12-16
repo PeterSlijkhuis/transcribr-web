@@ -76,6 +76,21 @@ try {
   // Words with times and probabilities, as engines/whisper-worker.js reads them.
   assert.match(log, /^\[tok\]\t\d+\t\d+\t\d+\t[01]\.\d{4}\t/m, "no word lines");
   console.log("PASS: all expected words found, with word timestamps");
+
+  // Parakeet: its own lines come after "parakeet_full returned".
+  await page.evaluate(() => runParakeet());
+  await page.waitForFunction(() => {
+    const text = document.getElementById("log").textContent;
+    const i = text.indexOf("parakeet_full returned");
+    return i >= 0 && text.indexOf("[done]", i) >= 0;
+  }, null, { timeout: 300_000 });
+  const pkLog = (await page.textContent("#log")).split("parakeet_full returned")[1];
+  const found = expected.filter((w) => pkLog.toLowerCase().includes(w.toLowerCase()));
+  // ponytail: 3 of 4 phrases, since Parakeet and Whisper spell a pangram differently at times.
+  assert.ok(found.length >= expected.length - 1, `parakeet found only: ${found.join(", ")}`);
+  assert.match(pkLog, /^\[tok\]\t\d+\t\d+\t\d+\t[01]\.\d{4}\t/m, "no parakeet word lines");
+  assert.match(pkLog, /^\[prog\]\t100$/m, "no parakeet progress");
+  console.log("PASS: parakeet found " + found.join(", "));
   await browser.close();
 } finally {
   server.close();

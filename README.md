@@ -77,7 +77,7 @@ people speak, enter it: speaker labels come out much more accurate,
 especially in busy conversations where automatic detection can find too
 many speakers. **Words to expect** (optional) takes names, places and terms as they should
 be spelled; written like speech ("Eh, ja, nou...") it also makes Whisper keep
-hesitations. It works on the processor only and is never saved.
+hesitations. It works with Whisper on the processor only (not with Parakeet) and is never saved.
 Press **Start transcribing** when the list is right. Your
 default model is remembered in your browser; light/dark appearance and the
 processor or graphics card choice live under **⚙️ Settings** at the top right.
@@ -136,7 +136,7 @@ network request, all one-directional *downloads*, and your files appear in
 none of them:
 
 1. `engines/manifest.json`, a small same-origin file listing engine URLs.
-2. The WASM engines, the Whisper model you pick and the small Silero
+2. The WASM engines, the Whisper or Parakeet model you pick and the small Silero
    silence model, downloaded once from Hugging Face and cached by the
    browser.
 3. `coi-serviceworker.js` re-issues the page's own requests with extra
@@ -177,6 +177,22 @@ for hard audio (accents, noise, crosstalk) if you can wait.
 | Fast | `tiny`, 5-bit (`ggml-tiny-q5_1`) | 39 M | 32 MB | Any laptop from the last decade | Real-time or faster on one core | `whisper-tiny` |
 | Standard (default) | `small`, 5-bit (`ggml-small-q5_1`) | 244 M | 190 MB | A 4+ core CPU from the last ~5 years | Roughly real-time with 4 threads | `whisper-small` |
 | Accurate | `medium`, 5-bit (`ggml-medium-q5_0`) | 769 M | 514 MB | An 8+ core CPU | Several times slower than real-time | `whisper-large-v3-turbo` (809 M, about 1.6 GB) |
+| Parakeet v3 | NVIDIA `parakeet-tdt-0.6b-v3`, 8-bit (`ggml-parakeet-tdt-0.6b-v3-q8_0`) | 600 M | 669 MB | A 4+ core CPU with 4+ GB | Not measured in a browser yet | none |
+
+**Parakeet v3** is a different model, not a Whisper size. It knows 25
+European languages (Bulgarian, Croatian, Czech, Danish, Dutch, English,
+Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian,
+Lithuanian, Maltese, Polish, Portuguese, Romanian, Slovak, Slovenian,
+Spanish, Swedish, Russian, Ukrainian) and makes fewer errors than Whisper in
+them on NVIDIA's published benchmarks (Sekoyan et al., 2025,
+[arXiv:2509.14128](https://doi.org/10.48550/arXiv.2509.14128)). It runs in
+the same whisper.cpp engine, on stretches of speech of up to 30 seconds
+found by the silence model, and gives word timestamps like Whisper. It finds
+the language itself and ignores **Words to expect**. *Automatic* picks it
+when the file's language is set to one of these 25 and the device has 4+
+cores; with the language on *Detect* or any other language it stays on
+Whisper. Check it against Whisper on a few of your own recordings before a
+whole study switches.
 
 On a graphics card the app runs the
 [onnx-community](https://huggingface.co/onnx-community) ONNX exports of
@@ -323,7 +339,7 @@ Yes, and by default it does so on its own. With
 **Model** left at *Automatic* and **Run on** at *Automatic* in ⚙️ Settings, the app
 checks your device and picks Standard on the graphics card when there is a
 usable one, Standard on the processor with 4+ cores, and Fast below that. If
-the graphics card fails, the file finishes on the processor. Automatic never
+the graphics card fails, the file finishes on the processor. With the language set to one of Parakeet's 25, Automatic picks Parakeet on the processor instead (see Choosing a model). Automatic never
 picks Accurate: on a graphics card it means large-v3-turbo, a 1.6 GB
 download, and on a processor it's slower than the recording. The GPU path runs
 Whisper through WebGPU ([Transformers.js](https://github.com/huggingface/transformers.js)

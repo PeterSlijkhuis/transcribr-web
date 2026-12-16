@@ -1022,6 +1022,7 @@ input[type="checkbox"] {
 }
 .speaker-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
 }
@@ -1039,9 +1040,16 @@ input[type="checkbox"] {
   font-weight: 650;
   color: hsl(var(--hue), 60%, var(--speaker-l));
 }
+/* Own row under the name, so the narrow sidebar doesn't squeeze the name. */
 .speaker-merge {
-  flex: 0 0 auto;
-  width: 5.2rem;
+  order: 3;
+  flex: 1 0 100%;
+  margin-left: 1.05rem; /* clear of the color dot */
+  max-width: calc(100% - 1.05rem);
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
   font: inherit;
   font-size: 0.78rem;
   color: var(--muted);

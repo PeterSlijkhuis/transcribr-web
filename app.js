@@ -685,7 +685,10 @@ function openEditor(job) {
   editorAudio.playbackRate = +editorSpeed.value;
   undoBtn.disabled = !job.undo.length;
   findCount.textContent = "";
-  if (!pseudoBar.hidden) renderPseudoKey(job);
+  if (!pseudoBar.hidden) {
+    checkPseudoLanguage(job);
+    renderPseudoKey(job);
+  }
   if (!editor.open) {
     history.pushState({ editor: true }, "", "#transcript");
     editor.showModal();
@@ -770,6 +773,7 @@ function undo(job) {
   job.typingKey = null;
   undoBtn.disabled = !job.undo.length;
   changed(job);
+  if (!pseudoBar.hidden) checkPseudoLanguage(job);
 }
 undoBtn.addEventListener("click", () => undo(current));
 
@@ -1325,6 +1329,7 @@ translateRun.addEventListener("click", async () => {
     if (current === job) changed(job);
     else saveJob(job, 0);
     translateStatus.textContent = "Translated. Undo brings back the original.";
+    if (current === job && !pseudoBar.hidden) checkPseudoLanguage(job);
   } catch (err) {
     console.error("translation failed:", err);
     translateStatus.textContent = `Translation failed: ${err.message}`;
@@ -1349,12 +1354,34 @@ const pseudoRun = document.getElementById("pseudo-run");
 const pseudoStatus = document.getElementById("pseudo-status");
 const pseudoProgress = document.getElementById("pseudo-progress");
 const pseudoKey = document.getElementById("pseudo-key");
+const pseudoLang = document.getElementById("pseudo-lang");
+// The languages the name recognition model was trained on.
+const NER_LANGUAGES = ["ar", "de", "en", "es", "fr", "it", "lv", "nl", "pt", "zh"];
+
+// Names in other languages are found far less often, so before running,
+// say so and offer to translate to English first (the placeholders then
+// go into the original-language copy too, by matching the names found).
+function checkPseudoLanguage(job) {
+  const lang = job.translatedTo || job.language;
+  const known = lang && lang !== "auto";
+  pseudoLang.hidden = known && NER_LANGUAGES.includes(lang);
+  const list = NER_LANGUAGES.map(languageName).join(", ");
+  pseudoLang.firstChild.textContent = known
+    ? `The name recognition model doesn't know ${languageName(lang)}, so it will miss many names. It works in ${list}.`
+    : `The name recognition model works in ${list}. In other languages it misses many names.`;
+}
+pseudoLang.querySelector("button").addEventListener("click", () => {
+  showTranslate(true);
+  translateTo.value = "en";
+  translateRun.focus();
+});
 
 function showPseudo(show) {
   pseudoBar.hidden = !show;
   pseudoToggle.setAttribute("aria-expanded", String(show));
   if (show && !pseudoRun.disabled) {
     pseudoStatus.textContent = "";
+    checkPseudoLanguage(current);
     renderPseudoKey(current);
   }
 }

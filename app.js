@@ -6,7 +6,7 @@
 // diarize in the sherpa worker while transcribing in the whisper worker,
 // merge here.
 import { assignSpeakers } from "./merge.js";
-import { speakerCount, fmtClock, renameSpeakers, timeLeft, estimate, NLLB_CODES, collapseRepeats } from "./shared.js";
+import { speakerCount, fmtClock, renameSpeakers, timeLeft, estimate, NLLB_CODES, collapseRepeats, pseudonymize, PLACEHOLDER_RE } from "./shared.js";
 import { downloadCsv } from "./export/csv.js";
 import { putTranscript, deleteTranscript, allTranscripts, transcriptRecord } from "./saved.js";
 import { downloadJson } from "./export/json.js";
@@ -685,6 +685,7 @@ function openEditor(job) {
   editorAudio.playbackRate = +editorSpeed.value;
   undoBtn.disabled = !job.undo.length;
   findCount.textContent = "";
+  if (!pseudoBar.hidden) renderPseudoKey(job);
   if (!editor.open) {
     history.pushState({ editor: true }, "", "#transcript");
     editor.showModal();
@@ -721,6 +722,9 @@ editor.addEventListener("cancel", (e) => {
   } else if (!translateBar.hidden) {
     e.preventDefault();
     showTranslate(false);
+  } else if (!pseudoBar.hidden) {
+    e.preventDefault();
+    showPseudo(false);
   }
 });
 
@@ -744,7 +748,7 @@ function changed(job) {
 // not a single letter.
 
 function checkpoint(job) {
-  job.undo.push(structuredClone({ rows: job.rows, names: job.names, extraSpeakers: job.extraSpeakers, translatedTo: job.translatedTo }));
+  job.undo.push(structuredClone({ rows: job.rows, names: job.names, extraSpeakers: job.extraSpeakers, translatedTo: job.translatedTo, original: job.original }));
   if (job.undo.length > 200) job.undo.shift();
   job.typingKey = null;
   undoBtn.disabled = false;
@@ -1068,19 +1072,29 @@ function findMatches(job) {
   return out;
 }
 
-function paintMatches() {
+// `list` is find's matches, or with find closed the placeholders
+// Pseudonymize put in (class "pseudo"), for review.
+function paintMarks(list, at, cls = "") {
   for (const marks of editorTranscript.querySelectorAll(".seg-marks")) marks.replaceChildren();
   let prev = null;
-  matches.forEach((m, k) => {
+  list.forEach((m, k) => {
     const marks = editorTranscript.children[m.row]?.querySelector(".seg-marks");
     if (!marks) return;
     const text = current.rows[m.row].transcribed_text;
     const mark = document.createElement("mark");
     mark.textContent = text.slice(m.start, m.end);
-    if (k === matchAt) mark.className = "current";
+    mark.className = k === at ? "current" : cls;
     marks.append(text.slice(prev && prev.row === m.row ? prev.end : 0, m.start), mark);
     prev = m;
   });
+}
+
+function placeholderMatches(job) {
+  return job.rows.flatMap((r, row) => [...r.transcribed_text.matchAll(PLACEHOLDER_RE)].map((m) => ({ row, start: m.index, end: m.index + m[0].length })));
+}
+
+function paintMatches() {
+  paintMarks(matches, matchAt);
   findCount.textContent = !findText.value ? "" : matches.length ? `${matchAt + 1} of ${matches.length}` : "No matches";
   for (const id of ["find-prev", "find-next", "replace-one", "replace-all"]) document.getElementById(id).disabled = !matches.length;
 }
@@ -1088,7 +1102,8 @@ function paintMatches() {
 // Re-find after the text changed. `from` keeps the place: the first match
 // at or after that spot becomes the current one.
 function refreshFind(from) {
-  if (findBar.hidden || !current) return;
+  if (!current) return;
+  if (findBar.hidden) return paintMarks(placeholderMatches(current), -1, "pseudo");
   matches = findMatches(current);
   if (!matches.length) matchAt = -1;
   else if (from) {
@@ -1127,6 +1142,7 @@ function showFind(show) {
     const m = matches[matchAt];
     matches = [];
     paintMatches();
+    refreshFind();
     const box = m && editorTranscript.children[m.row]?.querySelector(".seg-text");
     if (box) {
       box.focus();
@@ -1316,6 +1332,93 @@ translateRun.addEventListener("click", async () => {
     translating = null;
     translateRun.disabled = false;
     translateProgress.hidden = true;
+  }
+});
+
+// ---- Pseudonymize ----------------------------------------------------------
+// Names, places and organisations (a recognition model in
+// engines/pseudonymize-worker.js) and contact details (patterns) become
+// placeholders like [PERSON 1], the same one every time, across the lines,
+// the original-language copy and the speaker names, so no download keeps
+// them. The list of what was replaced stays in memory, never saved.
+
+const pseudonymizer = new Engine("engines/pseudonymize-worker.js", "name recognition engine", "module");
+const pseudoBar = document.getElementById("pseudo-bar");
+const pseudoToggle = document.getElementById("pseudo-toggle");
+const pseudoRun = document.getElementById("pseudo-run");
+const pseudoStatus = document.getElementById("pseudo-status");
+const pseudoProgress = document.getElementById("pseudo-progress");
+const pseudoKey = document.getElementById("pseudo-key");
+
+function showPseudo(show) {
+  pseudoBar.hidden = !show;
+  pseudoToggle.setAttribute("aria-expanded", String(show));
+  if (show && !pseudoRun.disabled) {
+    pseudoStatus.textContent = "";
+    renderPseudoKey(current);
+  }
+}
+pseudoToggle.addEventListener("click", () => showPseudo(pseudoBar.hidden));
+document.getElementById("pseudo-close").addEventListener("click", () => showPseudo(false));
+
+function renderPseudoKey(job) {
+  const items = job.pseudoKey ? [...job.pseudoKey.values()] : [];
+  pseudoKey.hidden = !items.length;
+  pseudoKey.querySelector("summary").textContent = `${items.length} replaced (this list isn't saved)`;
+  pseudoKey.querySelector("ul").replaceChildren(...items.map((it) => {
+    const li = document.createElement("li");
+    li.textContent = `${it.placeholder} ${it.text}`;
+    return li;
+  }));
+}
+
+function pseudoProgressText(p) {
+  if (p.preparing) return ["Preparing the name recognition model", undefined];
+  if (p.done === undefined) {
+    const size = p.total ? `: ${mb(p.loaded)} of ${mb(p.total)} MB` : "";
+    return [`Downloading the name recognition model${size} (first time only)`, p.total ? p.loaded / p.total : undefined];
+  }
+  return [`Looking for names, line ${p.done} of ${p.total}`, p.done / p.total];
+}
+
+pseudoRun.addEventListener("click", async () => {
+  const job = current;
+  // Lines are matched back by object, so edits made meanwhile don't shift them.
+  const rows = job.rows.slice();
+  pseudoRun.disabled = true;
+  pseudoStatus.textContent = "Starting the name recognition model\u2026";
+  const onProgress = (p) => {
+    const [text, fraction] = pseudoProgressText(p);
+    pseudoStatus.textContent = text;
+    pseudoProgress.hidden = fraction === undefined;
+    if (fraction !== undefined) pseudoProgress.value = fraction;
+  };
+  try {
+    await pseudonymizer.load(await loadManifest(), onProgress);
+    const { entities } = await pseudonymizer.request({ type: "find", texts: rows.map((r) => r.transcribed_text) }, [], onProgress);
+    checkpoint(job);
+    job.pseudoKey ??= new Map();
+    const before = job.pseudoKey.size;
+    const apply = (list) => {
+      const { texts } = pseudonymize(list.map((r) => r.transcribed_text), list === rows ? entities : [], job.pseudoKey);
+      list.forEach((r, i) => (r.transcribed_text = texts[i]));
+    };
+    apply(rows);
+    if (job.original) apply(job.original.rows);
+    for (const id of Object.keys(job.names)) job.names[id] = pseudonymize([job.names[id]], [], job.pseudoKey).texts[0];
+    if (current === job) changed(job);
+    else saveJob(job, 0);
+    const n = job.pseudoKey.size - before;
+    pseudoStatus.textContent = n
+      ? `Replaced ${n} name${n === 1 ? "" : "s"} and details. Read the rest too: the model misses some.`
+      : "Found nothing new to replace. Read the text anyway: the model misses some.";
+    if (current === job) renderPseudoKey(job);
+  } catch (err) {
+    console.error("pseudonymizing failed:", err);
+    pseudoStatus.textContent = `Pseudonymizing failed: ${err.message}`;
+  } finally {
+    pseudoRun.disabled = false;
+    pseudoProgress.hidden = true;
   }
 });
 

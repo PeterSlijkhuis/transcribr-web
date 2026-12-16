@@ -715,10 +715,14 @@ input[type="checkbox"] {
   background: var(--surface-2);
   color: var(--ink);
 }
+/* The body takes whatever height the toolbar, the open bars (find,
+   translate, pseudonymize, any number of them) and the player leave. */
 .editor[open] {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+}
+.editor[open] > .editor-body {
+  flex: 1 1 0;
 }
 .editor::backdrop {
   background: var(--bg);
@@ -803,14 +807,28 @@ input[type="checkbox"] {
   width: auto;
 }
 #find-close,
-#translate-close {
+#translate-close,
+#pseudo-close {
   margin-left: auto;
 }
-#translate-status {
+#translate-status,
+#pseudo-status {
   color: var(--muted);
 }
-#translate-progress {
+#translate-progress,
+#pseudo-progress {
   width: 8rem;
+}
+#pseudo-bar .pseudo-hint,
+#pseudo-bar .pseudo-key {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.pseudo-key ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+  max-height: 10rem;
+  overflow: auto;
 }
 .editor-body {
   display: grid;
@@ -1032,6 +1050,9 @@ input[type="checkbox"] {
   color: transparent;
   background: rgba(250, 204, 21, 0.4);
   border-radius: 2px;
+}
+.seg-marks mark.pseudo {
+  background: rgba(56, 189, 248, 0.3);
 }
 .seg-marks mark.current {
   background: rgba(249, 115, 22, 0.55);

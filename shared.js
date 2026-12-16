@@ -85,3 +85,71 @@ export const NLLB_CODES = {
 export function collapseRepeats(text) {
   return text.replace(/(\S.{0,80}?)(?:[\s,.!?;:]+\1){2,}/giu, "$1");
 }
+
+// ---- Pseudonymizing --------------------------------------------------------
+// Names, places and organisations come from a recognition model
+// (engines/pseudonymize-worker.js); email addresses, phone numbers, IBANs
+// and Dutch postcodes from patterns. Each is replaced by a numbered
+// placeholder, the same one everywhere it appears.
+
+export const PLACEHOLDER_RE = /\[(?:PERSON|PLACE|ORGANISATION|EMAIL|PHONE|IBAN|POSTCODE) \d+\]/g;
+
+const NER_TYPES = { PER: "PERSON", LOC: "PLACE", ORG: "ORGANISATION" };
+const PATTERNS = [
+  ["EMAIL", /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu],
+  ["IBAN", /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g],
+  ["PHONE", /(?:\+|\b00)\d{1,3}(?:[ .-]?\(?\d+\)?){2,6}|\b0\d(?:[ .-]?\d){8}\b/g],
+  ["POSTCODE", /\b\d{4} ?[A-Z]{2}\b/g],
+];
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/// The model's tokens for one sentence ({entity: "B-PER", index, word},
+/// word pieces starting "##") -> the entities as written in it, each
+/// stretched to whole words: [{type: "PERSON", text: "Jan de Vries"}].
+export function nerEntities(text, tokens) {
+  const groups = [];
+  let last = null;
+  for (const t of tokens) {
+    const [bio, tag] = t.entity.split("-");
+    const type = NER_TYPES[tag];
+    const glued = t.word.startsWith("##");
+    const piece = t.word.replace(/^##/, "");
+    if (last && t.index === last.index + 1 && (glued || (bio === "I" && type === last.type))) {
+      last.pieces.push(piece);
+      last.index = t.index;
+    } else if (type && !glued) {
+      last = { type, pieces: [piece], index: t.index };
+      groups.push(last);
+    } else last = null;
+  }
+  const out = [];
+  let from = 0;
+  for (const g of groups) {
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${g.pieces.map(escapeRe).join("\\s*")}[\\p{L}\\p{M}\\p{N}]*`, "gu");
+    re.lastIndex = from;
+    const m = re.exec(text);
+    if (!m) continue;
+    from = m.index + m[0].length;
+    if (m[0].replace(/[^\p{L}]/gu, "").length >= 2) out.push({ type: g.type, text: m[0] });
+  }
+  return out;
+}
+
+/// Replaces the entities (per text, from nerEntities) and pattern matches
+/// in every text. `key` maps each found item to its placeholder; pass the
+/// same Map again to keep the numbering (and to replace items found before).
+export function pseudonymize(texts, entities = [], key = new Map()) {
+  const found = [];
+  for (const [type, re] of PATTERNS) for (const t of texts) for (const m of t.matchAll(re)) found.push({ type, text: m[0].trim() });
+  found.push(...entities.flat());
+  for (const { type, text } of found) {
+    const k = text.toLowerCase().replace(/\s+/g, " ");
+    if (key.has(k)) continue;
+    const n = [...key.values()].filter((v) => v.type === type).length + 1;
+    key.set(k, { type, text, placeholder: `[${type} ${n}]` });
+  }
+  // Longest first, so "Jan de Vries" goes before "Jan".
+  const items = [...key.values()].sort((a, b) => b.text.length - a.text.length);
+  const res = items.map((it) => [new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(it.text).replace(/\s+/g, "\\s+")}(?![\\p{L}\\p{N}])`, "giu"), it.placeholder]);
+  return { texts: texts.map((t) => res.reduce((s, [re, p]) => s.replace(re, p), t)), key };
+}

@@ -47,6 +47,7 @@ runs the same way, with Meta's [NLLB-200](https://huggingface.co/facebook/nllb-2
 | 🖥️ **Graphics card** | Runs Whisper and the translation on WebGPU when your device has a usable GPU, several times faster |
 | 👥 **Speaker detection** | Finds who spoke when, automatically or for a fixed number of speakers |
 | ▶️ **Listen along** | Built-in player; click any timestamp to play from there, and the line being played is highlighted |
+| 🕶️ **Pseudonymizing** | Replaces names, places, organisations and contact details with placeholders like [PERSON 1], in the browser |
 | ✏️ **Editing** | Rename speakers, reassign a sentence, fix wording, split or merge lines, find & replace, one line per speaker turn or per sentence |
 | 📄 **Export** | CSV, JSON, SRT subtitles and Word (DOCX) |
 | 📦 **Batch queue** | Drop several files at once; on a graphics card the next files detect speakers while one transcribes |
@@ -85,7 +86,15 @@ of it. **Lines** switches between one line per speaker turn and one line
 per sentence (each with its own speaker and time; the Word download follows
 it). **Translate** turns the corrected transcript into another language,
 **Undo** brings the original back, and translating again into a third
-language starts from the original, not from the earlier translation. Rename "Speaker 1" to "Interviewer" in the side panel, fix a
+language starts from the original, not from the earlier translation.
+**Pseudonymize** replaces names, places, organisations, email addresses,
+phone numbers, IBANs and Dutch postcodes with placeholders like
+`[PERSON 1]`, the same one every time, in the lines, the speaker names and
+the original-language copy. The placeholders are highlighted for review,
+and a list of what was replaced is shown until you leave the page (it is
+never saved). The model misses some names, so this is pseudonymizing, not
+anonymizing: read the whole text before you share it. Pseudonymize after
+translating, so the translation model never sees the placeholders. Rename "Speaker 1" to "Interviewer" in the side panel, fix a
 misheard name with **Find** (Ctrl+F): every match is highlighted, **Enter**
 and **Shift+Enter** (or the arrows) step through them, and **Replace** or
 **Replace all** fixes them. Then
@@ -209,6 +218,18 @@ graphics card with fp16 support it's about 1.25 GB (`q4f16`), on the
 processor about 900 MB (`q8`). If the graphics card fails, it falls back to
 the processor. No smaller browser model we tried matched it for
 any-to-any translation.
+
+### Name recognition model
+
+**Pseudonymize** uses
+[bert-base-multilingual-cased-ner-hrl](https://huggingface.co/Davlan/bert-base-multilingual-cased-ner-hrl)
+by Davlan (AFL-3.0), as the Transformers.js export
+[Xenova/bert-base-multilingual-cased-ner-hrl](https://huggingface.co/Xenova/bert-base-multilingual-cased-ner-hrl),
+8-bit, about 180 MB, on the processor. It finds people, places and
+organisations and was trained on news in Arabic, Chinese, Dutch, English,
+French, German, Italian, Latvian, Portuguese and Spanish; in other languages
+it finds fewer. Email addresses, phone numbers, IBANs and Dutch postcodes
+are found with patterns instead.
 
 ## FAQ
 
@@ -390,8 +411,9 @@ flowchart LR
   D --> W[whisper.cpp worker<br/>what was said]
   S --> M[merge.js<br/>max time overlap]
   W --> M
-  M --> T[translate worker<br/>NLLB-200, optional]
-  T --> E[Editor + exports<br/>CSV · JSON · SRT · DOCX]
+  M --> E[Editor + exports<br/>CSV · JSON · SRT · DOCX]
+  E <--> T[translate worker<br/>NLLB-200, optional]
+  E <--> P[pseudonymize worker<br/>names, places, orgs]
   E --> K[saved.js<br/>IndexedDB]
 ```
 
@@ -403,8 +425,11 @@ flowchart LR
   instead, when the graphics card is used; on failure the file finishes on
   `whisper-worker.js`.
 - `engines/sherpa-worker.js` runs sherpa-onnx diarization at 16 kHz.
-- `engines/translate-worker.js` translates the finished lines with
+- `engines/translate-worker.js` translates the edited lines with
   NLLB-200 on WebGPU or WASM.
+- `engines/pseudonymize-worker.js` finds names, places and organisations
+  with a multilingual BERT recognition model on WASM; `shared.js`
+  `pseudonymize` adds the patterns and swaps in the placeholders.
 - `merge.js` gives each transcript segment to the speaker that overlaps it
   most, splits segments that straddle a speaker change, and numbers
   speakers by first appearance.
@@ -425,7 +450,7 @@ See `docs/superpowers/specs/` for the full design.
 | Path | What's there |
 | --- | --- |
 | `index.html`, `styles.css`, `app.js` | The page, file queue and rendering |
-| `engines/` | The worker wrappers (whisper.cpp, WebGPU, sherpa-onnx, translation), cached-fetch helper, engine manifest |
+| `engines/` | The worker wrappers (whisper.cpp, WebGPU, sherpa-onnx, translation, name recognition), cached-fetch helper, engine manifest |
 | `merge.js`, `shared.js` | Speaker/transcript merge logic, formatting helpers, language codes |
 | `saved.js` | Saved transcripts in IndexedDB |
 | `coi-serviceworker.js`, `manifest.webmanifest` | Cross-origin isolation, offline cache, install |
@@ -455,6 +480,8 @@ Built on:
   for the graphics card engine and translation
 - Meta's [NLLB-200](https://huggingface.co/facebook/nllb-200-distilled-600M)
   (CC-BY-NC-4.0) for translation
+- Davlan's [bert-base-multilingual-cased-ner-hrl](https://huggingface.co/Davlan/bert-base-multilingual-cased-ner-hrl)
+  (AFL-3.0) for pseudonymizing
 - [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) (MIT) for
   cross-origin isolation
 

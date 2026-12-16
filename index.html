@@ -109,7 +109,7 @@
     </button>
     <div id="queue-body" class="panel-body">
       <div class="collapsible-inner">
-      <p class="tab-warning">&#9888;&#65039; Your files and transcripts live only in this browser tab. Closing or reloading it loses them, including files still in progress, so download what you need first.</p>
+      <p class="tab-warning">&#9888;&#65039; Files still waiting or in progress live only in this browser tab: closing or reloading it loses them. Finished transcripts are kept in this browser unless you turn that off in Settings.</p>
       <button type="button" id="clear-done" class="btn btn-sm btn-ghost" hidden>Clear finished files</button>
       <ul id="job-list"></ul>
       </div>
@@ -186,6 +186,15 @@
       <button type="button" id="pseudo-close" class="btn btn-sm btn-ghost btn-icon" aria-label="Close pseudonymize" title="Close">&#10005;</button>
       <p class="hint pseudo-hint">Replaces names, places, organisations, email addresses, phone numbers, IBANs and Dutch postcodes with placeholders like [PERSON 1], the same one every time. It runs in your browser (a one-time 180 MB download). The model misses some names, so this is pseudonymizing, not anonymizing: read the whole text before you share it. Placeholders are highlighted, and Undo brings the names back.</p>
       <p id="pseudo-lang" class="pseudo-hint pseudo-warn" hidden><span></span> <button type="button" class="btn btn-sm btn-ghost">Translate to English first</button></p>
+      <div class="pseudo-own">
+        <label for="pseudo-names">Always replace these (one per line; <code>PLACE: Enschede</code> for a place or organisation). Kept only until you close the tab.</label>
+        <textarea id="pseudo-names" rows="2" placeholder="Jan de Vries&#10;ORGANISATION: Medisch Spectrum Twente"></textarea>
+      </div>
+      <p class="pseudo-hint">
+        <label class="btn btn-sm btn-ghost">Load a key <input type="file" id="pseudo-key-load" accept=".csv,text/csv" hidden /></label>
+        <button type="button" id="pseudo-key-save" class="btn btn-sm btn-ghost" hidden>Download the key <small>.csv</small></button>
+        <span class="hint">The key links each placeholder to the real name. It is personal data: store it apart from the transcripts, as your data management plan says. Load it for the next interview so the same person keeps the same placeholder.</span>
+      </p>
       <details id="pseudo-key" class="pseudo-key" hidden><summary></summary><ul></ul></details>
     </div>
     <div class="editor-body">
@@ -196,7 +205,7 @@
         <details class="shortcuts">
           <summary>Keyboard shortcuts</summary>
           <dl>
-            <dt>Ctrl+Space</dt><dd>Play / pause</dd>
+            <dt>Ctrl+Space</dt><dd>Play / pause (resumes 2 seconds back)</dd>
             <dt>Enter</dt><dd>Split the line at the cursor</dd>
             <dt>Backspace</dt><dd>At the start of a line: join it to the one above</dd>
             <dt>Alt+1-9</dt><dd>Give the line to speaker 1-9</dd>
@@ -253,6 +262,10 @@
           <option value="dark">Dark</option>
         </select>
       </div>
+      <div class="field">
+        <label class="checkbox-label"><input type="checkbox" id="keep-transcripts" checked /> Keep finished transcripts in this browser</label>
+        <p class="hint">On a shared or university computer, turn this off: transcripts then live only in this tab, and those already kept here are deleted from this browser. They are stored unencrypted, readable by anyone who uses this browser profile.</p>
+      </div>
       <p class="hint">Saved in this browser.</p>
       <div class="field">
         <label>Downloaded engines and models</label>
@@ -277,7 +290,7 @@
         <li><strong>Documents too.</strong> Word, PDF, txt and csv files skip transcription and open straight in the editor, to translate or pseudonymize. Scanned PDFs without text can't be read.</li>
         <li><strong>Edit and download.</strong> Fix words and speaker names in the editor, then download Word, CSV, JSON or SRT subtitles.</li>
       </ol>
-      <p class="hint">Finished transcripts and your edits are kept in this browser, so they are still here next time. Your recordings are never stored. Removing a file deletes its transcript.</p>
+      <p class="hint">Finished transcripts and your edits are kept in this browser, so they are still here next time, unless you turn that off in Settings. Your recordings are never stored. Removing a file deletes its transcript. Every download ends with a methods paragraph and references in APA style, naming each model used.</p>
       <div class="settings-actions"><button class="btn btn-sm">Close</button></div>
     </form>
   </dialog>

@@ -50,7 +50,7 @@ runs the same way, with Meta's [NLLB-200](https://huggingface.co/facebook/nllb-2
 | 🕶️ **Pseudonymizing** | Replaces names, places, organisations and contact details with placeholders like [PERSON 1], in the browser |
 | 📄 **Documents** | Opens Word, PDF (with a text layer), txt, Markdown and csv files in the editor to translate or pseudonymize them |
 | ✏️ **Editing** | Rename speakers, reassign a sentence, fix wording, split or merge lines, find & replace, one line per speaker turn or per sentence |
-| 📄 **Export** | CSV, JSON, SRT subtitles and Word (DOCX) |
+| 📄 **Export** | Word (DOCX), CSV, JSON, SRT subtitles, NVivo and MAXQDA, each with an APA-style methods paragraph and references naming every model used |
 | 📦 **Batch queue** | Drop several files at once; on a graphics card the next files detect speakers while one transcribes |
 | 🔒 **Private** | No backend, no analytics, no upload |
 | 💾 **Kept** | Finished transcripts and your edits stay in this browser between visits; recordings are never stored |
@@ -99,14 +99,27 @@ phone numbers, IBANs and Dutch postcodes with placeholders like
 `[PERSON 1]`, the same one every time, in the lines, the speaker names and
 the original-language copy. The placeholders are highlighted for review,
 and a list of what was replaced is shown until you leave the page (it is
-never saved). The model misses some names, so this is pseudonymizing, not
+never saved). Type names the model should always catch (participants,
+organisations) under **Always replace these**. **Download the key** saves
+that list as CSV, to keep apart from the transcripts as your data
+management plan requires; **Load a key** with the next interview so the
+same person keeps the same placeholder. The model misses some names, so this is pseudonymizing, not
 anonymizing: read the whole text before you share it. Pseudonymize after
 translating, so the translation model never sees the placeholders. Rename "Speaker 1" to "Interviewer" in the side panel, fix a
 misheard name with **Find** (Ctrl+F): every match is highlighted, **Enter**
 and **Shift+Enter** (or the arrows) step through them, and **Replace** or
 **Replace all** fixes them. Then
 pick a format from **Download**. Edits apply to every export immediately;
-there is no separate save step.
+there is no separate save step. **NVivo** and **MAXQDA** give timestamped
+text files those programs link to the recording (NVivo: *Import Rows* as
+tab-delimited lines, mapped Timespan, Speaker, Content; MAXQDA: *Import >
+Transcripts > Transcript with Timestamps*). Every download carries a
+**Method** paragraph and **References** in APA 7 style, naming the model
+and settings of each step (transcription, silence skipping, speaker
+detection, translation, pseudonymizing) and whether the text was corrected
+by hand, ready for a methods section. Word, JSON, MAXQDA and text have it
+inside; CSV, SRT and NVivo, whose importers would read it as data, come
+with a `_method.txt` next to them.
 
 ## Privacy
 
@@ -114,27 +127,34 @@ there is no separate save step.
 not to us, not to anyone.** Transcribr is a static page with no backend
 and no analytics.
 
-You don't have to take that on trust. The app makes exactly four kinds of
+You don't have to take that on trust. The app makes exactly five kinds of
 network request, all one-directional *downloads*, and your files appear in
 none of them:
 
 1. `engines/manifest.json`, a small same-origin file listing engine URLs.
-2. The WASM engines and the Whisper model you pick, downloaded once from
-   Hugging Face and cached by the browser.
+2. The WASM engines, the Whisper model you pick and the small Silero
+   silence model, downloaded once from Hugging Face and cached by the
+   browser.
 3. `coi-serviceworker.js` re-issues the page's own requests with extra
    response headers (needed for `SharedArrayBuffer`). It never adds a new
    destination or new data.
-4. On a graphics card, or when you translate: Transformers.js from jsDelivr
-   and the ONNX Whisper or NLLB-200 model from Hugging Face, also downloaded
-   once and cached.
+4. On a graphics card, or when you translate or pseudonymize:
+   Transformers.js from jsDelivr and the ONNX Whisper, NLLB-200 or name
+   recognition model from Hugging Face, also downloaded once and cached.
+5. When you open a PDF: pdf.js from jsDelivr.
 
 Your audio is decoded locally (`AudioContext`) and handed to the engines
 only as in-memory `postMessage` data between your tab and its workers.
 Check it yourself: open DevTools → Network while transcribing, or read
-`app.js` and `engines/*.js`.
+`app.js` and `engines/*.js`. For an ethics committee or a data protection
+impact assessment, [docs/data-processing.md](docs/data-processing.md) sums
+this up on one page.
 
 What stays on your computer: finished transcripts and your edits are kept in
-this browser (IndexedDB), so they are still there after a reload. Your
+this browser (IndexedDB, unencrypted), so they are still there after a reload.
+On a shared computer, turn off **⚙️ Settings → Keep finished transcripts in
+this browser**: that deletes the kept ones, and new ones then live only in
+the tab. Your
 recordings are never stored; to play a reopened transcript, add the
 recording again. Files still waiting or running are lost on reload, and the
 page asks before it closes with any in the list. **Remove** on a file, or
@@ -461,7 +481,7 @@ See `docs/superpowers/specs/` for the full design.
 | `merge.js`, `shared.js` | Speaker/transcript merge logic, formatting helpers, language codes |
 | `saved.js` | Saved transcripts in IndexedDB |
 | `coi-serviceworker.js`, `manifest.webmanifest` | Cross-origin isolation, offline cache, install |
-| `export/` | CSV, JSON, SRT, DOCX writers |
+| `export/` | CSV, JSON, SRT, DOCX, NVivo and MAXQDA writers |
 | `engines-build/` | CI-only scripts that build and publish the WASM engines |
 | `test/` | Unit tests, the Playwright e2e check, a local dev server |
 | `docs/images/` | README screenshots |

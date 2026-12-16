@@ -2,7 +2,8 @@
 import { triggerDownload } from "./download.js";
 import { toTurns, speakerCount } from "../shared.js";
 
-/// meta: {model, translatedTo} describing how the transcript was produced.
+/// meta: {model, translatedTo, method} describing how the transcript was
+/// produced; method is shared.js apaMethod ({paragraph, references}).
 export function toJsonString(sourceFileName, durationSec, rows, meta = {}) {
   const model = meta.model || "ggml-base";
   const payload = {
@@ -12,7 +13,8 @@ export function toJsonString(sourceFileName, durationSec, rows, meta = {}) {
     whisper_model: model.endsWith("(GPU)") ? `Transformers.js ${model}` : `whisper.cpp ${model} (wasm)`,
     // Whisper language code of the translation, or null for the original.
     translated_to: meta.translatedTo || null,
-    diarization: "sherpa-onnx (pyannote segmentation-3.0 + TitaNet embedding)",
+    diarization: "sherpa-onnx 2.0.4 (pyannote segmentation-3.0 + TitaNet-large embedding)",
+    method: meta.method || null,
     generated_at: new Date().toISOString(),
     speaker_count: speakerCount(rows),
     segments: rows,

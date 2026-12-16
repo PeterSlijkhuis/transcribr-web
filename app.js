@@ -6,14 +6,15 @@
 // diarize in the sherpa worker while transcribing in the whisper worker,
 // merge here.
 import { assignSpeakers } from "./merge.js";
-import { speakerCount, fmtClock, renameSpeakers, timeLeft, estimate, NLLB_CODES, collapseRepeats, pseudonymize, PLACEHOLDER_RE } from "./shared.js";
+import { speakerCount, fmtClock, renameSpeakers, timeLeft, estimate, NLLB_CODES, collapseRepeats, pseudonymize, PLACEHOLDER_RE, apaMethod, apaMethodText, ownEntities, keyToCsv, keyFromRows } from "./shared.js";
 import { downloadCsv } from "./export/csv.js";
 import { putTranscript, deleteTranscript, allTranscripts, transcriptRecord } from "./saved.js";
 import { downloadJson } from "./export/json.js";
 import { downloadSrt } from "./export/srt.js";
 import { downloadDocx } from "./export/docx.js";
+import { downloadQda } from "./export/qda.js";
 import { triggerDownload } from "./export/download.js";
-import { isDocument, readDocument } from "./documents.js";
+import { isDocument, readDocument, csvCells } from "./documents.js";
 
 const SAMPLE_RATE = 16000; // both engines take 16kHz mono
 const LONG_RECORDING_WARN_SEC = 60 * 60; // soft warning threshold, see spec
@@ -601,6 +602,8 @@ function exportMenu(job, summaryClass) {
       <button type="button" class="export-srt">Subtitles <small>.srt</small></button>
       <button type="button" class="export-csv">Spreadsheet <small>.csv</small></button>
       <button type="button" class="export-json">Data <small>.json</small></button>
+      <button type="button" class="export-nvivo">NVivo <small>.txt</small></button>
+      <button type="button" class="export-maxqda">MAXQDA <small>.txt</small></button>
     </div>
   `;
   const baseName = job.name.replace(/\.[^.]+$/, "");
@@ -609,15 +612,24 @@ function exportMenu(job, summaryClass) {
   const doc = job.kind === "document";
   const suffix = doc ? "_edited" : "_transcript";
   const lang = () => (job.translatedTo ? "_" + job.translatedTo : "");
-  for (const kind of ["srt", "csv", "json"]) menu.querySelector(`.export-${kind}`).hidden = doc;
+  for (const kind of ["srt", "csv", "json", "nvivo", "maxqda"]) menu.querySelector(`.export-${kind}`).hidden = doc;
+  // How it was made: inside the Word, JSON, MAXQDA and text files; next to
+  // the formats whose importers would choke on extra lines.
+  const appUrl = location.origin + location.pathname;
+  const method = (j = job) => apaMethod(j, languageName, appUrl);
+  const methodText = () => apaMethodText(job, languageName, appUrl);
+  const withMethod = (file) => triggerDownload(new Blob([methodText()], { type: "text/plain;charset=utf-8" }), file.replace(/\.[^.]+$/, "_method.txt"));
   menu.querySelector(".export-txt").hidden = !doc;
   const actions = {
-    docx: () => downloadDocx(baseName, rows(), `${baseName}${suffix}${lang()}.docx`, editorLayout.value === "lines", doc),
-    original: () => downloadDocx(baseName, renameSpeakers(job.original.rows, job.names), `${baseName}${suffix}_${job.original.language || "original"}.docx`, editorLayout.value === "lines", doc),
-    txt: () => triggerDownload(new Blob([job.rows.map((r) => r.transcribed_text).join("\n\n") + "\n"], { type: "text/plain" }), `${baseName}${suffix}${lang()}.txt`),
-    srt: () => downloadSrt(rows(), `${baseName}_transcript.srt`),
-    csv: () => downloadCsv(rows(), `${baseName}_transcript.csv`),
-    json: () => downloadJson(job.name, job.durationSec, rows(), { model: job.model, translatedTo: job.translatedTo }, `${baseName}_transcript.json`),
+    docx: () => downloadDocx(baseName, rows(), `${baseName}${suffix}${lang()}.docx`, editorLayout.value === "lines", doc, method()),
+    // The original-language copy: as transcribed and corrected, before translation.
+    original: () => downloadDocx(baseName, renameSpeakers(job.original.rows, job.names), `${baseName}${suffix}_${job.original.language || "original"}.docx`, editorLayout.value === "lines", doc, method({ ...job, translatedTo: null })),
+    txt: () => triggerDownload(new Blob([job.rows.map((r) => r.transcribed_text).join("\n\n") + "\n\n\n" + methodText()], { type: "text/plain" }), `${baseName}${suffix}${lang()}.txt`),
+    srt: () => { downloadSrt(rows(), `${baseName}_transcript${lang()}.srt`); withMethod(`${baseName}_transcript${lang()}.srt`); },
+    csv: () => { downloadCsv(rows(), `${baseName}_transcript${lang()}.csv`); withMethod(`${baseName}_transcript${lang()}.csv`); },
+    json: () => downloadJson(job.name, job.durationSec, rows(), { model: job.model, translatedTo: job.translatedTo, method: method() }, `${baseName}_transcript${lang()}.json`),
+    nvivo: () => { downloadQda("nvivo", rows(), `${baseName}_nvivo${lang()}.txt`); withMethod(`${baseName}_nvivo${lang()}.txt`); },
+    maxqda: () => downloadQda("maxqda", rows(), `${baseName}_maxqda${lang()}.txt`, methodText()),
   };
   // A translated transcript offers the original-language Word document too.
   // Checked on opening, as translating in the editor happens after the menu
@@ -764,8 +776,12 @@ function changed(job) {
 // group after a 2-second pause), so one Ctrl+Z undoes a burst of typing,
 // not a single letter.
 
-function checkpoint(job) {
-  job.undo.push(structuredClone({ rows: job.rows, names: job.names, extraSpeakers: job.extraSpeakers, translatedTo: job.translatedTo, original: job.original }));
+// auto: a translation or pseudonymization, not a correction by hand (the
+// downloads say whether the text was corrected).
+function checkpoint(job, auto = false) {
+  if (!auto) job.edited = true;
+  const { rows, names, extraSpeakers, translatedTo, translatedFrom, translation, original, pseudonymized, ownNames } = job;
+  job.undo.push(structuredClone({ rows, names, extraSpeakers, translatedTo, translatedFrom, translation, original, pseudonymized, ownNames }));
   if (job.undo.length > 200) job.undo.shift();
   job.typingKey = null;
   undoBtn.disabled = false;
@@ -1056,7 +1072,11 @@ editor.addEventListener("keydown", (e) => {
   const mod = e.ctrlKey || e.metaKey;
   if (e.ctrlKey && e.code === "Space") {
     e.preventDefault();
-    if (editorAudio.paused) editorAudio.play();
+    // Resume a little earlier, to hear the words that were cut off.
+    if (editorAudio.paused) {
+      editorAudio.currentTime = Math.max(0, editorAudio.currentTime - 2);
+      editorAudio.play();
+    }
     else editorAudio.pause();
   } else if (mod && !e.shiftKey && e.key.toLowerCase() === "z" && !findBar.contains(e.target)) {
     e.preventDefault();
@@ -1257,13 +1277,16 @@ function keepOriginal(job) {
 // language it detected; pass it through gpu-worker.js if this guess hurts.
 // It runs on the graphics card under the same settings as Whisper, and
 // falls back to the processor for good if the card fails.
+// Resolves to {texts, gpu}: gpu says where it ran, for the downloads.
 function translateTexts(texts, src, tgt, onProgress) {
   const attempt = async () => {
     const gpu = !translatorGpuFailed && engineSelect.value !== "cpu" && gpuAvailable();
     try {
-      await translator.load(await loadManifest(), onProgress, { gpu, powerPreference: gpuPref() });
+      const loaded = await translator.load(await loadManifest(), onProgress, { gpu, powerPreference: gpuPref() });
       const msg = { type: "translate", texts, src: NLLB_CODES[src], tgt: NLLB_CODES[tgt] };
-      return (await translator.request(msg, [], onProgress)).texts;
+      const out = (await translator.request(msg, [], onProgress)).texts;
+      const onCard = (loaded && loaded.device ? loaded.device : gpu ? "webgpu" : "wasm") === "webgpu";
+      return { texts: out, gpu: onCard };
     } catch (err) {
       if (!gpu) throw err;
       console.warn("Translation on the graphics card failed, using the processor:", err);
@@ -1329,17 +1352,19 @@ translateRun.addEventListener("click", async () => {
   translateStatus.textContent = "Starting the translation model\u2026";
   try {
     const status = translationStatus();
-    const texts = await translateTexts(rows.map((r) => r.transcribed_text), src, tgt, (p) => {
+    const { texts, gpu: onCard } = await translateTexts(rows.map((r) => r.transcribed_text), src, tgt, (p) => {
       const [text, fraction] = status(p);
       translateStatus.textContent = text;
       translateProgress.hidden = fraction === undefined;
       if (fraction !== undefined) translateProgress.value = fraction;
     });
     keepOriginal(job);
-    checkpoint(job);
+    checkpoint(job, true);
     rows.forEach((r, i) => (r.transcribed_text = texts[i]));
     if (again) job.rows = rows;
     job.translatedTo = tgt;
+    job.translatedFrom = src;
+    job.translation = { gpu: onCard };
     if (current === job) changed(job);
     else saveJob(job, 0);
     translateStatus.textContent = "Translated. Undo brings back the original.";
@@ -1369,6 +1394,9 @@ const pseudoStatus = document.getElementById("pseudo-status");
 const pseudoProgress = document.getElementById("pseudo-progress");
 const pseudoKey = document.getElementById("pseudo-key");
 const pseudoLang = document.getElementById("pseudo-lang");
+const pseudoNames = document.getElementById("pseudo-names");
+const pseudoKeySave = document.getElementById("pseudo-key-save");
+const pseudoKeyLoad = document.getElementById("pseudo-key-load");
 // The languages the name recognition model was trained on.
 const NER_LANGUAGES = ["ar", "de", "en", "es", "fr", "it", "lv", "nl", "pt", "zh"];
 
@@ -1405,6 +1433,7 @@ document.getElementById("pseudo-close").addEventListener("click", () => showPseu
 function renderPseudoKey(job) {
   const items = job.pseudoKey ? [...job.pseudoKey.values()] : [];
   pseudoKey.hidden = !items.length;
+  pseudoKeySave.hidden = !items.length;
   pseudoKey.querySelector("summary").textContent = `${items.length} replaced (this list isn't saved)`;
   pseudoKey.querySelector("ul").replaceChildren(...items.map((it) => {
     const li = document.createElement("li");
@@ -1437,16 +1466,19 @@ pseudoRun.addEventListener("click", async () => {
   try {
     await pseudonymizer.load(await loadManifest(), onProgress);
     const { entities } = await pseudonymizer.request({ type: "find", texts: rows.map((r) => r.transcribed_text) }, [], onProgress);
-    checkpoint(job);
+    checkpoint(job, true);
     job.pseudoKey ??= new Map();
     const before = job.pseudoKey.size;
+    const own = ownEntities(pseudoNames.value);
     const apply = (list) => {
-      const { texts } = pseudonymize(list.map((r) => r.transcribed_text), list === rows ? entities : [], job.pseudoKey);
+      const { texts } = pseudonymize(list.map((r) => r.transcribed_text), list === rows ? [...entities, own] : [], job.pseudoKey);
       list.forEach((r, i) => (r.transcribed_text = texts[i]));
     };
     apply(rows);
     if (job.original) apply(job.original.rows);
     for (const id of Object.keys(job.names)) job.names[id] = pseudonymize([job.names[id]], [], job.pseudoKey).texts[0];
+    job.pseudonymized = true;
+    if (own.length) job.ownNames = true;
     if (current === job) changed(job);
     else saveJob(job, 0);
     const n = job.pseudoKey.size - before;
@@ -1461,6 +1493,27 @@ pseudoRun.addEventListener("click", async () => {
     pseudoRun.disabled = false;
     pseudoProgress.hidden = true;
   }
+});
+
+pseudoKeySave.addEventListener("click", () => {
+  const job = current;
+  triggerDownload(new Blob(["\ufeff" + keyToCsv(job.pseudoKey)], { type: "text/csv;charset=utf-8" }), `${job.name.replace(/\.[^.]+$/, "")}_pseudonym_key.csv`);
+});
+
+// A key from an earlier interview: its placeholders are used again, and new
+// names get the next free number.
+pseudoKeyLoad.addEventListener("change", async () => {
+  const file = pseudoKeyLoad.files[0];
+  pseudoKeyLoad.value = "";
+  if (!file || !current) return;
+  const loaded = keyFromRows(csvCells((await file.text()).replace(/^\ufeff/, "")));
+  if (!loaded.size) {
+    pseudoStatus.textContent = "That file has no placeholders in it. Load a key downloaded from here.";
+    return;
+  }
+  current.pseudoKey = new Map([...loaded, ...(current.pseudoKey || [])]);
+  pseudoStatus.textContent = `Loaded ${loaded.size} placeholder${loaded.size === 1 ? "" : "s"}. Replace names to use them.`;
+  renderPseudoKey(current);
 });
 
 // ---- Finished jobs -----------------------------------------------------------
@@ -1575,6 +1628,11 @@ async function processJob(job) {
     const onGpu = useGpu(model);
     const engine = onGpu ? gpu : whisper;
     job.model = onGpu ? `${model.onnx} (GPU)` : model.name;
+    // For the downloads' method paragraph (shared.js apaMethod). The GPU
+    // worker's default weights: encoder fp32, decoder 4-bit.
+    const dtype = Object.entries(model.onnxDtype || { encoder_model: "fp32", decoder_model_merged: "q4" }).map(([part, t]) => `${part.split("_")[0]} ${t}`).join(", ");
+    job.asr = onGpu ? { gpu: true, onnx: model.onnx, dtype } : { gpu: false, size: model.id, file: model.name };
+    job.vad = !onGpu && Boolean(manifest.whisper.vadUrl);
     setStatus(job, "Transcribing");
     let transcribeStart = null;
     // Preparing a model on some GPUs never finishes and never errors. If
@@ -1655,6 +1713,7 @@ async function processJob(job) {
     const segments = tr.segments.map((seg) => ({ ...seg, text: collapseRepeats(seg.text) }));
     job.rows = assignSpeakers(segments, dsegs);
     job.language = language !== "auto" ? language : tr.language;
+    job.method = { asr: job.asr, vad: job.vad, language: language || "auto", speakers: numSpeakers };
     job.tookSec = (performance.now() - jobStart) / 1000;
     finishJob(job);
   } finally {
@@ -1712,10 +1771,24 @@ function removeJob(job) {
 
 // Finished transcripts and their edits are kept in this browser (saved.js).
 // Typing saves after a short pause rather than on every key.
+const keepTranscripts = document.getElementById("keep-transcripts");
+keepTranscripts.checked = savedSetting("keepTranscripts") !== "no";
+keepTranscripts.addEventListener("change", async () => {
+  try { localStorage.setItem("keepTranscripts", keepTranscripts.checked ? "yes" : "no"); } catch (e) {}
+  // Off: what is kept goes (the files stay in this tab); on: keep the open ones.
+  for (const li of jobList.querySelectorAll(".job")) {
+    const job = li.job;
+    if (!job) continue;
+    if (keepTranscripts.checked) saveJob(job, 0);
+    else deleteTranscript(job.id).catch((e) => console.warn("Saved transcript not deleted:", e));
+  }
+});
+
 function saveJob(job, delayMs = 500) {
-  if (job.status !== "done" || !job.rows.length || job.removed) return;
+  if (!keepTranscripts.checked || job.status !== "done" || !job.rows.length || job.removed) return;
   clearTimeout(job.saveTimer);
   job.saveTimer = setTimeout(() => {
+    if (!keepTranscripts.checked || job.removed) return; // turned off or removed meanwhile
     putTranscript(transcriptRecord(job)).catch((e) => console.warn("Transcript not saved:", e));
   }, delayMs);
 }

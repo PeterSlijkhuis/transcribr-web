@@ -2,8 +2,9 @@
   "version": "engines-v2",
   "modelsVersion": "2026-11-23",
   "whisper": {
-    "libJsUrl": "https://huggingface.co/Warlordys/transcribr-web/resolve/main/whisper-libmain.js",
-    "wasmUrl": "https://huggingface.co/Warlordys/transcribr-web/resolve/main/whisper-libmain.wasm",
+    "libJsUrl": "https://huggingface.co/Warlordys/transcribr-web/resolve/main/sherpa-v2.0.4/whisper-libmain.js",
+    "wasmUrl": "https://huggingface.co/Warlordys/transcribr-web/resolve/main/sherpa-v2.0.4/whisper-libmain.wasm",
+    "vadUrl": "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin",
     "models": [
       {
         "id": "tiny",
@@ -24,7 +25,7 @@
       },
       {
         "id": "medium",
-        "label": "Accurate (medium, 514 MB)",
+        "label": "Accurate (medium, 514 MB; large-v3-turbo on a graphics card)",
         "name": "ggml-medium-q5_0",
         "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin",
         "onnx": "onnx-community/whisper-large-v3-turbo",

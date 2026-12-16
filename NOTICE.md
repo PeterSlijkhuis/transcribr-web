@@ -18,6 +18,9 @@ Pseudonymizing loads Davlan's bert-base-multilingual-cased-ner-hrl
 (https://huggingface.co/Davlan/bert-base-multilingual-cased-ner-hrl, Academic
 Free License 3.0) as the Transformers.js export
 Xenova/bert-base-multilingual-cased-ner-hrl, at runtime.
+Skipping silence loads the Silero VAD v5.1.2 model
+(https://github.com/snakers4/silero-vad, MIT License) in ggml format from
+huggingface.co/ggml-org/whisper-vad, at runtime.
 Opening a PDF loads Mozilla's **pdf.js** (https://github.com/mozilla/pdf.js,
 Apache License 2.0, npm package pdfjs-dist) from jsDelivr at runtime.
 

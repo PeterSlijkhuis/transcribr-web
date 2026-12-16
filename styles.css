@@ -837,9 +837,21 @@ input[type="checkbox"] {
   width: 8rem;
 }
 #pseudo-bar .pseudo-hint,
-#pseudo-bar .pseudo-key {
+#pseudo-bar .pseudo-key,
+#pseudo-bar .pseudo-own {
   flex: 1 1 100%;
   margin: 0;
+}
+.pseudo-own label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+.pseudo-own textarea {
+  width: 100%;
+  font: inherit;
+  resize: vertical;
 }
 #pseudo-bar .pseudo-warn {
   color: var(--ink);

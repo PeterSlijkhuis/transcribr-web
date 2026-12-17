@@ -104,7 +104,7 @@
         <div class="field">
           <label for="language">Language</label>
           <select id="language"><option value="">Detect automatically</option></select>
-          <p class="hint"><strong>Set the spoken language.</strong> Detecting it can guess wrong, especially in the first seconds or with accents, and keeps Automatic on Whisper.</p>
+          <p class="hint"><strong>Set the spoken language.</strong> Detecting it can guess wrong, especially in the first seconds or with accents, and keeps Automatic on Whisper. Whisper writes the whole recording in one language. <strong>Several languages in one recording?</strong> Set the main one and pick Parakeet v3 under Model: it follows switches between its 25 European languages.</p>
         </div>
       </div>
       <details class="prompt-box">
@@ -129,6 +129,7 @@
         <p>All three are the same Whisper model at different sizes, so they share languages and features; bigger just means fewer mistakes and more waiting. Not sure? Start with Standard, and rerun a file on Accurate if names or words come out wrong. Speaker detection is the same whichever you pick.</p>
         <p>On a graphics card, Accurate uses Whisper large-v3-turbo, a newer and larger model that is usually more accurate still.</p>
         <p><strong>Parakeet v3</strong> (669 MB) is a different model for 25 European languages, Dutch, English, German and French among them. It usually makes fewer mistakes than Whisper there, finds the language itself and runs on the processor. Automatic picks it when you set the language to one of them.</p>
+        <p><strong>Mixed languages:</strong> Parakeet follows a recording that switches between its 25 languages, for example Dutch and English in one interview. Whisper cannot: it transcribes the whole recording in one language, the one you set or the one it hears first, so speech in another language comes out wrong or translated.</p>
       </details>
       </fieldset>
       <div id="staged" class="settings-group" hidden>

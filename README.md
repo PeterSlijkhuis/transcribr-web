@@ -219,7 +219,18 @@ them on NVIDIA's published benchmarks (Sekoyan et al., 2025,
 [arXiv:2509.14128](https://doi.org/10.48550/arXiv.2509.14128)). It runs in
 the same whisper.cpp engine, on stretches of speech of up to 30 seconds
 found by the silence model, and gives word timestamps like Whisper. It finds
-the language itself and ignores **Words to expect**. *Automatic* picks it
+the language itself and ignores **Words to expect**.
+
+**Mixed-language recordings: use Parakeet.** Parakeet v3 has no fixed
+language: it recognizes each stretch of speech in whichever of its 25
+languages is spoken, so an interview that moves between, say, Dutch and
+English comes out in both. Whisper cannot do this here: it transcribes the
+whole recording in one language (the one you set, or the one it detects in
+the first 30 seconds), and speech in another language comes out garbled or
+translated into that one. Switching *within* a sentence is harder for any
+model; check a few such passages by hand.
+
+*Automatic* picks it
 when the file's language is set to one of these 25 and the device has 4+
 cores; with the language on *Detect* or any other language it stays on
 Whisper. Check it against Whisper on a few of your own recordings before a

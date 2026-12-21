@@ -55,9 +55,13 @@ importScripts("fetch-cached.js");
       const seg = segLines[+f[1]];
       const text = f.slice(5).join("\t");
       if (!seg || !text) return;
+      // A bare space (Parakeet "▁" before a number) only marks a word start.
+      if (!text.trim()) return void (seg.space = true);
       const tok = { t0: f[2] / 100, t1: f[3] / 100, p: +f[4] };
       const last = seg.words[seg.words.length - 1];
-      if (last && !/^\s/.test(text)) {
+      const gap = seg.space;
+      seg.space = false;
+      if (last && !gap && !/^\s/.test(text)) {
         last.text += text;
         last.t1 = tok.t1;
         last.p = Math.min(last.p, tok.p);

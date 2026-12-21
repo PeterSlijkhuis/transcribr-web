@@ -625,6 +625,8 @@ function exportMenu(job, summaryClass) {
     </div>
   `;
   const baseName = job.name.replace(/\.[^.]+$/, "");
+  // The Word heading comes from the file name: pseudonymize it too once a key exists.
+  const title = () => (job.pseudoKey && job.pseudoKey.size ? pseudonymize([baseName], [], job.pseudoKey).texts[0] : baseName);
   const rows = () => renameSpeakers(job.rows, job.names);
   // An opened document has no speakers or times: Word and plain text only.
   const doc = job.kind === "document";
@@ -649,9 +651,9 @@ function exportMenu(job, summaryClass) {
     maxqda: () => `${baseName}_maxqda${lang()}.txt`,
   };
   const actions = {
-    docx: () => downloadDocx(baseName, rows(), file.docx(), editorLayout.value === "lines", doc, method()),
+    docx: () => downloadDocx(title(), rows(), file.docx(), editorLayout.value === "lines", doc, method()),
     // The original-language copy: as transcribed and corrected, before translation.
-    original: () => downloadDocx(baseName, renameSpeakers(job.original.rows, job.names), file.original(), editorLayout.value === "lines", doc, method({ ...job, translatedTo: null })),
+    original: () => downloadDocx(title(), renameSpeakers(job.original.rows, job.names), file.original(), editorLayout.value === "lines", doc, method({ ...job, translatedTo: null })),
     txt: () => triggerDownload(new Blob([job.rows.map((r) => r.transcribed_text).join("\n\n") + "\n\n\n" + methodText()], { type: "text/plain" }), file.txt()),
     srt: () => { downloadSrt(rows(), file.srt()); withMethod(file.srt()); },
     csv: () => { downloadCsv(rows(), file.csv()); withMethod(file.csv()); },
@@ -819,8 +821,8 @@ function changed(job) {
 // downloads say whether the text was corrected).
 function checkpoint(job, auto = false) {
   if (!auto) job.edited = true;
-  const { rows, names, extraSpeakers, translatedTo, translatedFrom, translation, original, pseudonymized, ownNames } = job;
-  job.undo.push(structuredClone({ rows, names, extraSpeakers, translatedTo, translatedFrom, translation, original, pseudonymized, ownNames }));
+  const { rows, names, extraSpeakers, translatedTo, translatedFrom, translation, original, pseudonymized, ownNames, pseudoKey } = job;
+  job.undo.push(structuredClone({ rows, names, extraSpeakers, translatedTo, translatedFrom, translation, original, pseudonymized, ownNames, pseudoKey }));
   if (job.undo.length > 200) job.undo.shift();
   job.typingKey = null;
   undoBtn.disabled = false;
@@ -842,6 +844,7 @@ function undo(job) {
   job.typingKey = null;
   undoBtn.disabled = !job.undo.length;
   changed(job);
+  renderPseudoKey(job);
   if (!pseudoBar.hidden) checkPseudoLanguage(job);
 }
 undoBtn.addEventListener("click", () => undo(current));
@@ -1532,7 +1535,7 @@ pseudoRun.addEventListener("click", async () => {
     const before = job.pseudoKey.size;
     const own = ownEntities(pseudoNames.value);
     const apply = (list) => {
-      const { texts } = pseudonymize(list.map((r) => r.transcribed_text), list === rows ? [...entities, own] : [], job.pseudoKey);
+      const { texts } = pseudonymize(list.map((r) => r.transcribed_text), list === rows ? [own, ...entities] : [], job.pseudoKey);
       list.forEach((r, i) => (r.transcribed_text = texts[i]));
     };
     apply(rows);
@@ -1573,6 +1576,7 @@ pseudoKeyLoad.addEventListener("change", async () => {
     pseudoStatus.textContent = "That file has no placeholders in it. Load a key downloaded from here.";
     return;
   }
+  checkpoint(current, true);
   current.pseudoKey = new Map([...loaded, ...(current.pseudoKey || [])]);
   pseudoStatus.textContent = `Loaded ${loaded.size} placeholder${loaded.size === 1 ? "" : "s"}. Replace names to use them.`;
   renderPseudoKey(current);
